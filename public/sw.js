@@ -1,4 +1,4 @@
-const CACHE = 'react-playground-v7'
+const CACHE = 'react-playground-v8'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {

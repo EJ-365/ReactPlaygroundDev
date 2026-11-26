@@ -5,9 +5,25 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '1.5.0'
+export const APP_VERSION = '1.6.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '1.6.0',
+    date: '2026-11-25',
+    title: 'Focus timer, levels and 8 new themes',
+    items: [
+      'Focus timer in the status bar: start a 15, 25 or 50 minute session (Ctrl+K F). A short break starts after it, and a chime, a notification and the tab title tell you when time is up',
+      'Optional Zen Mode while focusing hides everything but the editor and preview, and shows the time left',
+      'Levels and XP: typing, fixing build errors, finishing focus sessions and reaching your daily goal all earn XP. Click the streak in the status bar to see your level',
+      'Daily coding goal (10, 20, 30 or 60 minutes, Settings → Focus) with a progress ring and +100 XP when you reach it',
+      '16 achievements to unlock, from Bug Squasher to Habit Formed. A pop-up celebrates each one',
+      'A welcome-back message shows your streak and level when you return on a new day',
+      'New TODOs tab in the bottom panel lists every TODO, FIXME, HACK, BUG, NOTE and XXX in the project. Click one to jump to it',
+      '8 new themes: Nord, Gruvbox Dark, Rosé Pine, Ayu Mirage, Everforest Dark, Kanagawa Wave, Cobalt2 and Catppuccin Latte',
+      'Faster start: the home page and docs load without the editor, and the editor is fetched in the background while you read',
+    ],
+  },
   {
     version: '1.5.0',
     date: '2026-11-25',

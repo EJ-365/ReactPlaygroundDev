@@ -36,6 +36,10 @@ export type Settings = {
   grammarCheck: boolean
   todoHighlight: boolean
   userWords: string[]
+  dailyGoal: 10 | 20 | 30 | 60
+  focusMinutes: 15 | 25 | 50
+  focusZen: boolean
+  focusSound: boolean
   formatOnSave: boolean
   formatOnPause: boolean
   formatSemicolons: boolean
@@ -78,6 +82,10 @@ export const DEFAULT_SETTINGS: Settings = {
   grammarCheck: true,
   todoHighlight: true,
   userWords: [],
+  dailyGoal: 20,
+  focusMinutes: 25,
+  focusZen: false,
+  focusSound: true,
   errorDelay: 900,
   formatOnSave: true,
   formatOnPause: true,
@@ -112,6 +120,10 @@ function clamp(settings: Partial<Settings> | null | undefined): Settings {
   next.spellCheck = next.spellCheck !== false
   next.grammarCheck = next.grammarCheck !== false
   next.todoHighlight = next.todoHighlight !== false
+  if (![10, 20, 30, 60].includes(next.dailyGoal)) next.dailyGoal = 20
+  if (![15, 25, 50].includes(next.focusMinutes)) next.focusMinutes = 25
+  next.focusZen = next.focusZen === true
+  next.focusSound = next.focusSound !== false
   next.userWords = Array.isArray(next.userWords)
     ? [...new Set(next.userWords.filter((word): word is string => typeof word === 'string' && /^[A-Za-z']{1,40}$/.test(word)).map((word) => word.toLowerCase()))].slice(0, 1000)
     : []

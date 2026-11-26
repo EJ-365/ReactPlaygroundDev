@@ -1,9 +1,12 @@
-import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Playground } from './components/Playground'
+import { Component, lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Toasts } from './components/Toasts'
 import { WORKSPACES, workspaceStore } from './lib/workspace'
 import { Docs } from './site/Docs'
 import { Guide } from './site/Guide'
 import { Landing } from './site/Landing'
+
+const loadPlayground = () => import('./components/Playground')
+const Playground = lazy(() => loadPlayground().then((module) => ({ default: module.Playground })))
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -54,6 +57,11 @@ export default function App() {
   const [editorMounted, setEditorMounted] = useState(route.page === 'app')
 
   useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500))
+    idle(() => void loadPlayground())
+  }, [])
+
+  useEffect(() => {
     const onHash = () => setRoute(parseRoute(location.hash))
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -77,7 +85,12 @@ export default function App() {
 
   return (
     <Boundary>
-      {editorMounted && <Playground key={workspace} suspended={route.page !== 'app'} />}
+      {editorMounted && (
+        <Suspense fallback={route.page === 'app' ? <div className="grid h-dvh place-items-center bg-editor text-sm text-muted">Loading editor…</div> : null}>
+          <Playground key={workspace} suspended={route.page !== 'app'} />
+          <Toasts />
+        </Suspense>
+      )}
       {route.page === 'home' && <Landing />}
       {route.page === 'docs' && <Docs section={route.sub} />}
       {route.page === 'guide' && <Guide section={route.sub} />}

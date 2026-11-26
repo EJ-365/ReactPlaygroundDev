@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AlertTriangle, Bug, Info, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Bug, Info, ListTodo, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import type { ConsoleEntry, ConsoleTab, PanelLayout, Problem, Ser } from '../types'
 import type { RunHandle } from '../lib/nodeRunner'
@@ -26,6 +26,7 @@ const TABS: { id: ConsoleTab; label: string }[] = [
   { id: 'output', label: 'Output' },
   { id: 'debug', label: 'Debug Console' },
   { id: 'terminal', label: 'Terminal' },
+  { id: 'todos', label: 'TODOs' },
 ]
 
 export function ConsolePanel(props: Props) {
@@ -36,7 +37,8 @@ export function ConsolePanel(props: Props) {
   const debug = useMemo(() => props.entries.filter((entry) => entry.source === 'repl'), [props.entries])
   const outputErrors = output.filter((entry) => entry.level === 'error').length
   const filter = filters[props.tab] ?? ''
-  const counts: Partial<Record<ConsoleTab, number>> = { problems: props.problems.length, output: outputErrors }
+  const todos = useTodos(props.shell)
+  const counts: Partial<Record<ConsoleTab, number>> = { problems: props.problems.length, output: outputErrors, todos: todos.length }
   const fontSize = useSyncExternalStore(settingsStore.subscribe, () => settingsStore.get().panelFontSize)
   return (
     <section className="flex h-full min-h-0 flex-col bg-sidebar" data-testid="console-panel" style={{ fontSize }}>
@@ -123,6 +125,7 @@ export function ConsolePanel(props: Props) {
         </div>
       </header>
       {props.tab === 'problems' && <ProblemsView problems={props.problems} onReveal={props.onReveal} />}
+      {props.tab === 'todos' && <TodosView todos={todos} onReveal={props.onReveal} />}
       {props.tab === 'output' && <OutputView entries={output} filter={filter} onReveal={props.onReveal} />}
       {props.tab === 'debug' && <DebugView entries={debug} filter={filter} onEval={props.onEval} />}
       <TerminalView shell={props.shell} active={props.tab === 'terminal'} onRunning={setRunning} controls={terminal} />
@@ -514,6 +517,74 @@ function Prompt({ root, cwd }: { root: string; cwd: string }) {
       <span className="text-emerald-300">➜</span> <span className="text-sky-300">{prompt(root, cwd)}</span>
       <span className="text-muted"> $</span>
     </span>
+  )
+}
+
+const TODO_LINE = /(\/\/|\/\*|<!--|^\s*\*|^\s*#|\s#|--\s)[^\n]*?\b(TODO|FIXME|HACK|BUG|NOTE|XXX)\b:?\s*(.*)$/
+const TODO_TONE: Record<string, string> = { TODO: 'bg-sky-500/20 text-sky-300', NOTE: 'bg-sky-500/20 text-sky-300', FIXME: 'bg-rose-500/20 text-rose-300', BUG: 'bg-rose-500/20 text-rose-300', HACK: 'bg-amber-500/20 text-amber-300', XXX: 'bg-amber-500/20 text-amber-300' }
+
+type Todo = { id: string; tag: string; text: string; file: string; line: number; column: number }
+
+function scanTodos(files: Record<string, string>) {
+  const found: Todo[] = []
+  for (const [file, content] of Object.entries(files)) {
+    if (typeof content !== 'string' || content.length > 300_000 || content.startsWith('data:')) continue
+    if (!/TODO|FIXME|HACK|BUG|NOTE|XXX/.test(content)) continue
+    const lines = content.split('\n')
+    lines.forEach((text, index) => {
+      const match = TODO_LINE.exec(text)
+      if (!match) return
+      const column = text.indexOf(match[2], match.index) + 1
+      found.push({ id: `${file}:${index}`, tag: match[2], text: match[3].replace(/\s*(\*\/|-->)\s*$/, '').trim(), file, line: index + 1, column })
+      if (found.length > 500) return
+    })
+  }
+  return found
+}
+
+function useTodos(shell: ShellContext) {
+  const [todos, setTodos] = useState<Todo[]>(() => scanTodos(shell.files()))
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = scanTodos(shell.files())
+      setTodos((prev) => (prev.length === next.length && prev.every((todo, index) => todo.id === next[index].id && todo.text === next[index].text) ? prev : next))
+    }, 1500)
+    return () => window.clearInterval(id)
+  }, [shell])
+  return todos
+}
+
+function TodosView({ todos, onReveal }: { todos: Todo[]; onReveal: (problem: Problem) => void }) {
+  if (!todos.length) {
+    return (
+      <div className="px-4 py-8 text-center text-xs text-muted/75">
+        <ListTodo size={20} className="mx-auto mb-2 opacity-60" />
+        No TODOs in this project. Write <code className="rounded bg-fg/10 px-1">// TODO: something</code> in a comment and it shows up here.
+      </div>
+    )
+  }
+  const byFile = new Map<string, Todo[]>()
+  for (const todo of todos) byFile.set(todo.file, [...(byFile.get(todo.file) ?? []), todo])
+  return (
+    <div className="min-h-0 flex-1 overflow-auto py-1" data-testid="todos">
+      {[...byFile].map(([file, items]) => (
+        <div key={file}>
+          <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold text-muted">{file} <span className="font-normal opacity-70">{items.length}</span></p>
+          {items.map((todo) => (
+            <button
+              key={todo.id}
+              type="button"
+              onClick={() => onReveal({ id: todo.id, severity: 'info', message: todo.text, file: todo.file, line: todo.line, column: todo.column, source: 'todo' })}
+              className="flex w-full items-center gap-2 px-3 py-1 pl-5 text-left hover:bg-fg/[0.04]"
+            >
+              <span className={`shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold ${TODO_TONE[todo.tag]}`}>{todo.tag}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{todo.text || <span className="text-muted">(no description)</span>}</span>
+              <span className="shrink-0 text-[11px] text-muted/75">:{todo.line}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
   )
 }
 

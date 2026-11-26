@@ -7,15 +7,15 @@ import { updateStore } from '../lib/updates'
 
 type SettingRow = {
   id: keyof Settings
-  group: 'Workbench' | 'Files' | 'Formatting' | 'Editor' | 'Tags' | 'Updates'
+  group: 'Workbench' | 'Files' | 'Formatting' | 'Editor' | 'Focus' | 'Tags' | 'Updates'
   label: string
   description: string
   keywords: string
-  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'delay' | 'suggest' | 'toggle' | 'words'
+  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'delay' | 'suggest' | 'toggle' | 'words' | 'goal' | 'focusLength'
 }
 
 const ROWS: SettingRow[] = [
-  { id: 'theme', group: 'Workbench', label: 'Color Theme', description: 'VS Code-style themes for the editor and the whole workbench. Press Ctrl+K Ctrl+T to switch quickly.', keywords: 'theme color appearance dark light dracula monokai one dark github night owl tokyo synthwave catppuccin solarized purple colorful', control: 'theme' },
+  { id: 'theme', group: 'Workbench', label: 'Color Theme', description: 'VS Code-style themes for the editor and the whole workbench. Press Ctrl+K Ctrl+T to switch quickly.', keywords: 'theme color appearance dark light dracula monokai one dark github night owl tokyo synthwave catppuccin solarized purple colorful nord gruvbox rose pine ayu everforest kanagawa cobalt latte', control: 'theme' },
   { id: 'jsxHighlighting', group: 'Workbench', label: 'Rich JSX Highlighting', description: 'Color JSX tags, components, attributes, function calls, and control keywords like VS Code does.', keywords: 'jsx tsx tag color highlight semantic function', control: 'toggle' },
   { id: 'showHeader', group: 'Workbench', label: 'Show Top Header', description: 'Show the title bar with Run, Format, Share, and Download. Hide it for more editor space; press Ctrl+K H or the floating button to bring it back.', keywords: 'header title bar top hide show toolbar', control: 'toggle' },
   { id: 'autoSave', group: 'Files', label: 'Auto Save', description: 'Save every change to this browser automatically. When off, unsaved tabs show a dot and Ctrl+S saves.', keywords: 'auto save autosave persist storage dirty', control: 'toggle' },
@@ -41,6 +41,10 @@ const ROWS: SettingRow[] = [
   { id: 'userWords', group: 'Editor', label: 'Custom Dictionary', description: 'Words you added with "Add to dictionary". They are never flagged as misspelled. Type a word and press Enter to add one here.', keywords: 'dictionary custom words spelling ignore add', control: 'words' },
   { id: 'todoHighlight', group: 'Editor', label: 'Highlight TODOs', description: 'Color TODO, FIXME, HACK, BUG, NOTE and XXX inside comments so they stand out.', keywords: 'todo fixme hack bug note highlight comment tag', control: 'toggle' },
   { id: 'powerMode', group: 'Editor', label: 'Power Mode', description: 'Colorful sparks fly from the cursor as you type, and a combo counter counts fast streaks. Off by default; skipped when your system asks for reduced motion.', keywords: 'power mode particles sparks combo fun typing effect animation', control: 'toggle' },
+  { id: 'dailyGoal', group: 'Focus', label: 'Daily Coding Goal', description: 'Minutes of typing to aim for each day. Reaching it earns 100 XP, marks the day, and keeps your streak card glowing.', keywords: 'goal daily minutes habit streak xp level procrastination motivation', control: 'goal' },
+  { id: 'focusMinutes', group: 'Focus', label: 'Focus Session Length', description: 'Length of a focus session started from the status bar timer or Ctrl+K F. A short break (3, 5 or 10 minutes) starts automatically afterwards.', keywords: 'focus pomodoro timer session break length minutes procrastination', control: 'focusLength' },
+  { id: 'focusZen', group: 'Focus', label: 'Zen Mode While Focusing', description: 'Hide the sidebar, panels and status bar while a focus session runs, and bring them back when it ends. The time left stays visible.', keywords: 'focus zen distraction free pomodoro hide', control: 'toggle' },
+  { id: 'focusSound', group: 'Focus', label: 'Focus Chime', description: 'Play a short chime when a focus session or break ends. A desktop notification is also shown if you allowed notifications.', keywords: 'focus sound chime bell notification pomodoro audio', control: 'toggle' },
   { id: 'inlayHints', group: 'Editor', label: 'Inlay Hints', description: 'Show function return types inline in .ts and .tsx files, such as : Element after a component. Never shown in .js or .jsx files, and parameter names are never shown.', keywords: 'inlay hints return type typescript', control: 'toggle' },
   { id: 'fontLigatures', group: 'Editor', label: 'Font Ligatures', description: 'Render sequences such as =>, !==, and >= as single glyphs. Cascadia Code and Fira Code include a full ligature set.', keywords: 'ligature font calt liga cascadia fira', control: 'toggle' },
   { id: 'tabSize', group: 'Editor', label: 'Tab Size', description: 'The number of spaces a tab is equal to.', keywords: 'tab indent spaces', control: 'tabs' },
@@ -77,7 +81,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     <div className="absolute inset-0 z-30 flex bg-editor text-fg" data-testid="settings-panel">
       <aside className="hidden w-52 shrink-0 border-r border-fg/10 p-3 sm:block">
         <p className="px-2 pb-2 text-[11px] uppercase tracking-[0.16em] text-muted/75">Settings</p>
-        {(['All', 'Workbench', 'Files', 'Formatting', 'Editor', 'Tags', 'Updates'] as const).map((item) => (
+        {(['All', 'Workbench', 'Files', 'Formatting', 'Editor', 'Focus', 'Tags', 'Updates'] as const).map((item) => (
           <button
             key={item}
             type="button"
@@ -222,6 +226,25 @@ function Control({ row, settings, onChange }: { row: SettingRow; settings: Setti
         <option value={80}>80 characters</option>
         <option value={100}>100 characters</option>
         <option value={120}>120 characters</option>
+      </select>
+    )
+  }
+  if (row.control === 'goal') {
+    return (
+      <select className={selectClass} value={settings.dailyGoal} onChange={(event) => onChange({ dailyGoal: Number(event.target.value) as 10 | 20 | 30 | 60 })}>
+        <option value={10}>10 minutes</option>
+        <option value={20}>20 minutes</option>
+        <option value={30}>30 minutes</option>
+        <option value={60}>60 minutes</option>
+      </select>
+    )
+  }
+  if (row.control === 'focusLength') {
+    return (
+      <select className={selectClass} value={settings.focusMinutes} onChange={(event) => onChange({ focusMinutes: Number(event.target.value) as 15 | 25 | 50 })}>
+        <option value={15}>15 minutes</option>
+        <option value={25}>25 minutes (Pomodoro)</option>
+        <option value={50}>50 minutes (deep work)</option>
       </select>
     )
   }

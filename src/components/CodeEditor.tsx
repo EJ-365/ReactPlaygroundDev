@@ -8,6 +8,7 @@ import { monacoUri, pathFromMonaco, setupMonaco, syncCrossLanguageLibs } from '.
 import { editorOptions, monacoThemeId, settingsStore, suggestOptions } from '../lib/settings'
 import { statusStore } from '../lib/statusStore'
 import { activityStore } from '../lib/activity'
+import { progressStore } from '../lib/progress'
 import { attachPowerMode } from '../lib/powerMode'
 import { attachSpellcheck } from '../lib/spellcheck'
 import type { EditorHandle, Problem } from '../types'
@@ -118,7 +119,10 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       const stopPower = attachPowerMode(editor)
       const stopSpelling = attachSpellcheck(monaco, editor, (model) => pathFromMonaco(model.uri))
       const activity = editor.onDidChangeModelContent((event) => {
-        if (!event.isFlush && editor.hasTextFocus()) activityStore.record(event.changes.length)
+        if (!event.isFlush && editor.hasTextFocus()) {
+          activityStore.record(event.changes.length)
+          progressStore.edit(event.changes.length)
+        }
       })
       statusStore.setLanguage(fileMeta(initial).language)
 
@@ -302,6 +306,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         window.dispatchEvent(new CustomEvent('pg:command', { detail: name }))
       }
       editor.addCommand(chord(monaco.KeyCode.KeyZ), command('zen'))
+      editor.addCommand(chord(monaco.KeyCode.KeyF), command('focus'))
       editor.addCommand(chord(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyT), command('themes'))
       editor.addCommand(chord(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS), command('shortcuts'))
       editor.addCommand(chord(monaco.KeyCode.KeyH), command('header'))

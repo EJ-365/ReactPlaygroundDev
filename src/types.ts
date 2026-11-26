@@ -41,7 +41,7 @@ export type FileProblems = { errors: number; warnings: number }
 
 export type Device = 'desktop' | 'tablet' | 'phone'
 export type MobilePane = 'code' | 'preview' | 'console'
-export type ConsoleTab = 'problems' | 'output' | 'debug' | 'terminal'
+export type ConsoleTab = 'problems' | 'output' | 'debug' | 'terminal' | 'todos'
 export type PanelLayout = 'bottom' | 'right' | 'full'
 
 export type EditorHandle = {

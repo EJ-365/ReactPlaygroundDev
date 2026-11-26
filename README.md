@@ -100,6 +100,11 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 - **Grammar check:** repeated words, a/an, "could of", "more then", lowercase "i", missing capitals.
   `Ctrl+.` applies the fix. Both checks have switches in Settings → Editor.
 - **Custom Dictionary** in Settings → Editor; **TODO highlighting** for TODO/FIXME/HACK/BUG/NOTE/XXX.
+- **TODOs tab** in the bottom panel lists every TODO-style comment in the project; click to jump.
+- **Focus timer** (status bar or `Ctrl+K F`): 15/25/50 minute sessions with automatic breaks, a chime,
+  a desktop notification and the time in the tab title. Optional Zen Mode while focusing.
+- **Levels, XP, daily goal and 16 achievements:** click the streak in the status bar. Stored only in
+  your browser.
 - Multi-cursor, move/copy line, sticky scroll, bracket-pair colors, minimap, find and replace,
   go to line, go to symbol, and the error markers on the scrollbar.
 
@@ -140,9 +145,10 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 
 ### Themes and settings
 
-15 color themes with live preview (`Ctrl+K` then `Ctrl+T`): Dark+, Light+, Playground Midnight,
+23 color themes with live preview (`Ctrl+K` then `Ctrl+T`): Dark+, Light+, Playground Midnight,
 One Dark Pro, Dracula, Monokai, GitHub Dark, GitHub Light, Night Owl, Tokyo Night, Catppuccin Mocha,
-SynthWave '84, Shades of Purple, Solarized Light and High Contrast.
+SynthWave '84, Shades of Purple, Solarized Light, Nord, Gruvbox Dark, Rosé Pine, Ayu Mirage,
+Everforest Dark, Kanagawa Wave, Cobalt2, Catppuccin Latte and High Contrast.
 
 Settings (`Ctrl+,`) include font family and ligatures, font size, tab size, word wrap, minimap,
 line numbers, cursor style, whitespace rendering, bracket pairs, sticky scroll, auto-closing tags,

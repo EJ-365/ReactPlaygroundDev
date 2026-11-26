@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, WifiOff, X } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, Timer, Trophy, WifiOff, X, ListTodo } from 'lucide-react'
 import { FileIcon } from '../components/FileIcon'
 import { installStore } from '../lib/install'
 import { CREATOR, GitHubIcon, GitHubStarButton, Kbd, Logo, REPO, SiteLayout } from './SiteLayout'
@@ -135,7 +135,7 @@ function Hero() {
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-24">
         <div className="max-w-4xl">
           <p data-reveal className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/[0.03] py-1 pl-1.5 pr-3 font-code text-[11px] text-muted">
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.5</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.6</span>
             open source · MIT · runs 100% in your browser
           </p>
           <h1 data-reveal style={delay(80)} className="mt-6 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[92px]">
@@ -383,7 +383,7 @@ function Stats() {
     { value: <CountUp to={0} />, label: 'accounts needed' },
     { value: <CountUp to={0} prefix="$" />, label: 'now, later, ever' },
     { value: <CountUp to={100} suffix="%" />, label: 'open source, MIT' },
-    { value: <CountUp to={15} />, label: 'editor themes' },
+    { value: <CountUp to={23} />, label: 'editor themes' },
   ]
   return (
     <section className="mx-auto grid max-w-7xl grid-cols-2 px-5 sm:px-8 lg:grid-cols-4">
@@ -549,7 +549,7 @@ function Workbench() {
         <Tile index={0} className="sm:col-span-2 lg:col-span-4" title="Command palette, quick open, Zen mode" body="Ctrl+Shift+P for every command, Ctrl+P for files, Ctrl+K Z to hide everything but the code. A searchable shortcut list is one keystroke away.">
           <PaletteDemo />
         </Tile>
-        <Tile index={1} className="lg:col-span-2" title="15 themes that color everything" body="Dark+, Dracula, Tokyo Night, Catppuccin, SynthWave and more. Every one gives JSX tags their own color.">
+        <Tile index={1} className="lg:col-span-2" title="23 themes that color everything" body="Dark+, Dracula, Tokyo Night, Nord, Gruvbox, Rosé Pine and more. Every one gives JSX tags their own color.">
           <ThemeDemo />
         </Tile>
         <Tile index={2} className="lg:col-span-2" title="A terminal for your files" body="ls, cat, touch, mkdir, node script.js, python main.py — next to Problems, Output and a Debug Console that doubles as a REPL.">
@@ -573,6 +573,9 @@ function Workbench() {
           { icon: <SpellCheck size={18} />, title: 'Spell check that knows code', body: 'Typos in comments, strings and text are underlined. Variable names never are.' },
           { icon: <Languages size={18} />, title: 'Grammar help', body: 'Repeated words, a/an, "could of" and more, with a one-key fix.' },
           { icon: <Check size={18} />, title: 'TODOs that stand out', body: 'TODO, FIXME and NOTE in comments get their own colors.' },
+          { icon: <Timer size={18} />, title: 'Focus timer', body: 'Pomodoro sessions in the status bar, with breaks and an optional Zen Mode.' },
+          { icon: <Trophy size={18} />, title: 'Levels and achievements', body: 'Earn XP, hit a daily goal, and unlock 16 badges.' },
+          { icon: <ListTodo size={18} />, title: 'Every TODO in one list', body: 'The TODOs tab collects them from all files. Click to jump.' },
         ].map((item) => (
           <div key={item.title} className="flex gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-fg/10 text-accent">{item.icon}</span>

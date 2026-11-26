@@ -8,6 +8,7 @@ import { openExternalPreview, syncExternalPreview } from '../lib/previewWindow'
 import { installStore } from '../lib/install'
 import { copyText, createShareUrl } from '../lib/share'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
+import { focusStore } from '../lib/focus'
 import { statusStore } from '../lib/statusStore'
 import { saveProject } from '../lib/storage'
 import { TEMPLATES, type Template } from '../lib/templates'
@@ -158,6 +159,9 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         } else if (!meta && event.code === 'KeyZ') {
           stop()
           setZen((on) => !on)
+        } else if (!meta && event.code === 'KeyF') {
+          stop()
+          focusStore.toggle()
         } else if (!meta && event.code === 'KeyH') {
           stop()
           toggleHeader()
@@ -197,7 +201,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         event.preventDefault()
         event.stopPropagation()
         chord.current = 'k'
-        statusStore.setNotice('Ctrl+K — Ctrl+S shortcuts, Ctrl+T themes, W workspace, Z zen mode, H header')
+        statusStore.setNotice('Ctrl+K — Ctrl+S shortcuts, Ctrl+T themes, W workspace, Z zen mode, F focus timer, H header')
         chordTimer.current = window.setTimeout(() => {
           chord.current = ''
           statusStore.setNotice('')
@@ -258,6 +262,13 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
     const onCommand = (event: Event) => {
       const name = event instanceof CustomEvent ? String(event.detail) : ''
       if (name === 'zen') setZen((on) => !on)
+      else if (name === 'zen-on') setZen(true)
+      else if (name === 'zen-off') setZen(false)
+      else if (name === 'focus') focusStore.toggle()
+      else if (name === 'todos') {
+        actions.current.setConsoleTab('todos')
+        actions.current.setConsoleOpen(true)
+      }
       else if (name === 'header') toggleHeader()
       else if (name === 'templates') setTemplates(true)
       else if (name === 'tour') setTour(true)
@@ -480,6 +491,9 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
     ...WORKSPACE_IDS.filter((id) => id !== project.workspace).map((id) => ({ id: `workspace-${id}`, label: `Workspace: Switch to ${WORKSPACES[id].label}`, hint: 'Ctrl+K W', run: () => switchWorkspace(id) })),
     { id: 'terminal', label: 'View: Toggle Terminal', hint: 'Ctrl+`', run: () => { project.setConsoleTab('terminal'); project.setConsoleOpen(true); project.setMobilePane('console') } },
     { id: 'output', label: 'View: Show Output', run: () => { project.setConsoleTab('output'); project.setConsoleOpen(true); project.setMobilePane('console') } },
+    { id: 'todos', label: 'View: Show TODOs', run: () => { project.setConsoleTab('todos'); project.setConsoleOpen(true); project.setMobilePane('console') } },
+    { id: 'focus-start', label: 'Focus: Start / Pause Focus Session', hint: 'Ctrl+K F', run: () => focusStore.toggle() },
+    { id: 'focus-stop', label: 'Focus: Stop Focus Session', run: () => focusStore.stop() },
     { id: 'debug-console', label: 'View: Show Debug Console', run: () => { project.setConsoleTab('debug'); project.setConsoleOpen(true); project.setMobilePane('console') } },
     { id: 'panel-bottom', label: 'View: Move Panel to Bottom', run: () => project.setPanelLayout('bottom') },
     { id: 'panel-right', label: 'View: Move Panel Right', run: () => project.setPanelLayout('right') },
@@ -851,6 +865,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
           className="absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-fg/10 bg-elevated/90 px-3 py-1 text-[11px] text-muted shadow-lg backdrop-blur hover:text-fg"
         >
           <Minimize2 size={12} /> Exit Zen Mode <span className="opacity-60">Esc Esc</span>
+          <ZenTimer />
         </button>
       )}
       {!zen && !showHeader && (
@@ -995,4 +1010,10 @@ function MobileButton({ pane, current, onSelect, icon, label }: { pane: MobilePa
       {label}
     </button>
   )
+}
+
+function ZenTimer() {
+  const focus = useSyncExternalStore(focusStore.subscribe, focusStore.get)
+  if (focus.phase === 'idle') return null
+  return <span data-testid="zen-timer" className="ml-1 rounded-full bg-accent/20 px-2 font-mono text-accent">{focus.phase === 'break' ? 'Break ' : ''}{focus.label}{focus.paused ? ' ⏸' : ''}</span>
 }

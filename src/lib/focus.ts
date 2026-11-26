@@ -1,0 +1,163 @@
+import { progressStore } from './progress'
+import { settingsStore } from './settings'
+import { toastStore } from './toast'
+
+type Phase = 'idle' | 'focus' | 'break'
+type Saved = { phase: Phase; endsAt: number; left: number; paused: boolean; minutes: number }
+
+const KEY = 'react-playground.focus'
+const BREAKS: Record<number, number> = { 15: 3, 25: 5, 50: 10 }
+
+function load(): Saved {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null') as Saved | null
+    if (raw && (raw.phase === 'focus' || raw.phase === 'break')) return raw
+  } catch {
+    /* ignore */
+  }
+  return { phase: 'idle', endsAt: 0, left: 0, paused: false, minutes: 25 }
+}
+
+let state = load()
+let timer = 0
+const listeners = new Set<() => void>()
+let snapshot = view()
+
+function remaining() {
+  if (state.phase === 'idle') return settingsStore.get().focusMinutes * 60_000
+  return state.paused ? state.left : Math.max(0, state.endsAt - Date.now())
+}
+
+function view() {
+  const total = (state.phase === 'break' ? BREAKS[state.minutes] ?? 5 : state.phase === 'focus' ? state.minutes : settingsStore.get().focusMinutes) * 60_000
+  const left = remaining()
+  return { phase: state.phase, paused: state.paused, left, total, label: clock(left) }
+}
+
+export function clock(ms: number) {
+  const seconds = Math.ceil(ms / 1000)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+function persist() {
+  try {
+    if (state.phase === 'idle') localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* ignore */
+  }
+}
+
+function chime(notes: number[]) {
+  try {
+    const audio = new AudioContext()
+    notes.forEach((frequency, index) => {
+      const osc = audio.createOscillator()
+      const gain = audio.createGain()
+      const at = audio.currentTime + index * 0.18
+      osc.type = 'sine'
+      osc.frequency.value = frequency
+      gain.gain.setValueAtTime(0.0001, at)
+      gain.gain.exponentialRampToValueAtTime(0.18, at + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.5)
+      osc.connect(gain).connect(audio.destination)
+      osc.start(at)
+      osc.stop(at + 0.55)
+    })
+    window.setTimeout(() => void audio.close(), 1500)
+  } catch {
+    /* audio blocked */
+  }
+}
+
+function notify(title: string, body: string) {
+  toastStore.push({ tone: 'focus', title, body }, 6500)
+  if (settingsStore.get().focusSound) chime(title.startsWith('Focus') ? [659, 784, 988] : [988, 784])
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body, icon: '/icons/icon-192.png' })
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function setZen(on: boolean) {
+  if (settingsStore.get().focusZen) window.dispatchEvent(new CustomEvent('pg:command', { detail: on ? 'zen-on' : 'zen-off' }))
+}
+
+function emit() {
+  snapshot = view()
+  document.title = state.phase === 'idle' ? document.title.replace(/^\S+ (Focus|Break) · /, '') : `${snapshot.label} ${state.phase === 'focus' ? 'Focus' : 'Break'} · ${document.title.replace(/^\S+ (Focus|Break) · /, '')}`
+  listeners.forEach((listener) => listener())
+}
+
+function tick() {
+  if (state.phase === 'idle' || state.paused) return
+  if (Date.now() < state.endsAt) return emit()
+  if (state.phase === 'focus') {
+    progressStore.focusDone(state.minutes)
+    const rest = BREAKS[state.minutes] ?? 5
+    notify('Focus session complete!', `${state.minutes} minutes done, +${state.minutes * 2} XP. Take a ${rest}-minute break.`)
+    setZen(false)
+    state = { ...state, phase: 'break', endsAt: Date.now() + rest * 60_000, paused: false }
+  } else {
+    notify('Break is over', 'Ready for another round? Start a focus session from the status bar.')
+    state = { ...state, phase: 'idle', endsAt: 0, paused: false }
+    stopTimer()
+  }
+  persist()
+  emit()
+}
+
+function startTimer() {
+  window.clearInterval(timer)
+  timer = window.setInterval(tick, 1000)
+}
+
+function stopTimer() {
+  window.clearInterval(timer)
+  timer = 0
+}
+
+if (state.phase !== 'idle') {
+  if (!state.paused) startTimer()
+  window.setTimeout(tick)
+}
+
+export const focusStore = {
+  get: () => snapshot,
+  subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  },
+  start() {
+    const minutes = settingsStore.get().focusMinutes
+    state = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, left: 0, paused: false, minutes }
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {})
+    setZen(true)
+    toastStore.push({ tone: 'focus', title: `Focus for ${minutes} minutes`, body: 'Notifications and the tab title will tell you when time is up.' })
+    persist()
+    startTimer()
+    emit()
+  },
+  toggle() {
+    if (state.phase === 'idle') return focusStore.start()
+    state = state.paused ? { ...state, paused: false, endsAt: Date.now() + state.left } : { ...state, paused: true, left: remaining() }
+    if (state.paused) stopTimer()
+    else startTimer()
+    persist()
+    emit()
+  },
+  stop() {
+    if (state.phase === 'focus') setZen(false)
+    state = { phase: 'idle', endsAt: 0, left: 0, paused: false, minutes: settingsStore.get().focusMinutes }
+    stopTimer()
+    persist()
+    emit()
+  },
+}
+
+settingsStore.subscribe(() => {
+  if (state.phase === 'idle' && snapshot.total !== settingsStore.get().focusMinutes * 60_000) emit()
+})

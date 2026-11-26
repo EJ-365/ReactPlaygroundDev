@@ -28,6 +28,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'explorer', group: 'View', label: 'Explorer', keys: ['Ctrl', 'Shift', 'E'], detail: 'Show the file tree.' },
   { id: 'outline', group: 'View', label: 'Outline', keys: ['Ctrl', 'Shift', 'U'], detail: 'Show components, hooks, functions, and types in the open file.' },
   { id: 'zen', group: 'View', label: 'Zen Mode', keys: ['Ctrl', 'K', 'Z'], detail: 'Hide everything except the editor and preview. Press Escape to leave.' },
+  { id: 'focus', group: 'View', label: 'Start / Pause Focus Timer', keys: ['Ctrl', 'K', 'F'], detail: 'Start a focus session, or pause and resume the one that is running.' },
   { id: 'files', group: 'View', label: 'Toggle Files', keys: ['Ctrl', 'B'], detail: 'Show or hide the file tree.' },
   { id: 'preview', group: 'View', label: 'Toggle Preview', keys: ['Ctrl', '\\'], detail: 'Show or hide the preview. Drag the splitter closed to do the same.' },
   { id: 'console', group: 'View', label: 'Toggle Panel', keys: ['Ctrl', 'J'], detail: 'Show or hide the bottom panel with Problems, Output, Debug Console, and Terminal.' },

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Check, CircleDot, CircleX, Flame, Minus, Plus, SpellCheck, TriangleAlert } from 'lucide-react'
+import { Award, Check, CircleDot, CircleX, Flame, Lock, Minus, Plus, SpellCheck, Target, TriangleAlert } from 'lucide-react'
 import { activityStore, formatDuration } from '../lib/activity'
+import { ACHIEVEMENTS, progressStore } from '../lib/progress'
+import { FocusButton } from './FocusButton'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import { spellStore } from '../lib/spellcheck'
 import { statusStore } from '../lib/statusStore'
@@ -37,6 +39,7 @@ export function StatusBar({ onTheme, errors, warnings, onProblems, unsaved, onSa
       </button>
       <span className="hidden sm:inline">{workspaceStore.info().status}</span>
       <StreakButton />
+      <FocusButton />
       {spelling.enabled && (
         <button
           type="button"
@@ -73,6 +76,7 @@ export function StatusBar({ onTheme, errors, warnings, onProblems, unsaved, onSa
 
 function StreakButton() {
   const stats = useSyncExternalStore(activityStore.subscribe, activityStore.get)
+  const progress = useSyncExternalStore(progressStore.subscribe, progressStore.get)
   const [open, setOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -97,15 +101,17 @@ function StreakButton() {
       <button
         type="button"
         data-testid="streak"
-        title="Your coding streak and today's stats"
+        title={`Your coding streak, level, daily goal and achievements. Level ${progress.level} ${progress.title}, ${progress.xp.toLocaleString()} XP`}
         onClick={() => setOpen((value) => !value)}
         className={`flex items-center gap-1 rounded px-1 hover:bg-black/10 ${lit ? '' : 'opacity-70'}`}
       >
         <Flame size={11} className={lit ? 'streak-flame' : ''} />
         {stats.streak > 0 ? `${stats.streak}-day streak` : 'Start a streak'}
+        <span className="ml-0.5 rounded bg-black/15 px-1 text-[10px] font-semibold">Lv {progress.level}</span>
+        {progress.goalDone && <Target size={10} aria-label="Daily goal reached" />}
       </button>
       {open && (
-        <div data-testid="streak-card" className="streak-card absolute bottom-7 left-0 z-50 w-64 rounded-xl border border-fg/10 bg-elevated p-4 text-[12px] text-fg shadow-2xl">
+        <div data-testid="streak-card" className="streak-card absolute bottom-7 left-0 z-50 max-h-[75vh] w-72 overflow-auto rounded-xl border border-fg/10 bg-elevated p-4 text-[12px] text-fg shadow-2xl">
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-amber-400 to-rose-500 text-white shadow-lg shadow-rose-500/20">
               <Flame size={18} />
@@ -127,6 +133,39 @@ function StreakButton() {
                 <span className="text-[9px] text-muted">{day.label}</span>
               </div>
             ))}
+          </div>
+          <div className="mt-4 border-t border-fg/10 pt-3" data-testid="level">
+            <div className="flex items-baseline justify-between">
+              <p className="font-semibold">Level {progress.level} · {progress.title}</p>
+              <p className="text-[11px] text-muted">{progress.xp.toLocaleString()} / {progress.next.toLocaleString()} XP</p>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-fg/10">
+              <div className="xp-bar h-full rounded-full" style={{ width: `${Math.round(((progress.xp - progress.floor) / (progress.next - progress.floor)) * 100)}%` }} />
+            </div>
+            <p className="mt-1 text-[10px] text-muted">Earn XP by typing, fixing build errors (+10), finishing focus sessions and reaching your daily goal (+100).</p>
+          </div>
+          <div className="mt-3 flex items-center gap-3" data-testid="goal">
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${progress.goalDone ? 'bg-emerald-500 text-white' : 'bg-fg/10'}`} style={progress.goalDone ? undefined : { background: `conic-gradient(rgb(var(--c-accent)) ${progress.goalProgress * 360}deg, rgb(var(--c-fg) / 0.1) 0)` }}>
+              <span className={`grid h-7 w-7 place-items-center rounded-full ${progress.goalDone ? '' : 'bg-elevated'}`}><Target size={14} /></span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{progress.goalDone ? 'Daily goal reached!' : `Daily goal: ${progress.goalMinutes} min`}</p>
+              <p className="text-[11px] text-muted">{progress.goalDone ? 'Nice work. Come back tomorrow to keep the streak.' : `${Math.round(progress.goalProgress * 100)}% done. Change it in Settings → Focus.`}</p>
+            </div>
+          </div>
+          <div className="mt-3 border-t border-fg/10 pt-3">
+            <p className="mb-2 flex items-center gap-1 font-semibold"><Award size={13} /> Achievements <span className="font-normal text-muted">{progress.unlocked.length}/{ACHIEVEMENTS.length}</span></p>
+            <div className="grid grid-cols-4 gap-1.5" data-testid="achievements">
+              {ACHIEVEMENTS.map((item) => {
+                const got = progress.unlocked.includes(item.id)
+                return (
+                  <span key={item.id} title={`${item.title}: ${item.detail}${got ? '' : ' (locked)'}`} className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-lg p-1 text-center text-[9px] leading-tight ${got ? 'badge-got text-white' : 'bg-fg/[0.05] text-muted/70'}`}>
+                    {got ? <Award size={14} /> : <Lock size={12} />}
+                    <span className="line-clamp-2">{item.title}</span>
+                  </span>
+                )
+              })}
+            </div>
           </div>
           <p className="mt-2 text-[10px] text-muted">Counted only while you type, stored only in this browser.</p>
         </div>
