@@ -76,8 +76,11 @@ export function PreviewPane({ html, device, problems, iframeRef, onDevice, onRel
             onClick={() => onReveal(error)}
             className="absolute bottom-3 left-3 right-3 z-10 rounded-xl border border-rose-400/30 bg-[#3b1720]/95 px-3 py-2 text-left text-xs text-rose-100 shadow-xl"
           >
-            {error.file ? `${error.file}${error.line ? `:${error.line}` : ''} — ` : ''}
-            {error.message}
+            <span className="block">
+              {error.file ? `${error.file}${error.line ? `:${error.line}` : ''} — ` : ''}
+              {error.message}
+            </span>
+            <span className="mt-0.5 block text-[10px] text-rose-200/70">The last working version is still running. Click to jump to the error.</span>
           </button>
         )}
       </div>

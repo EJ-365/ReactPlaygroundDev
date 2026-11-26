@@ -83,6 +83,23 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 - **Formatting with Prettier** (`Shift+Alt+F`) for HTML, CSS, JS, TS, JSX and TSX, with Format On
   Save and **Format After Delay** (auto-formats when you stop typing) both on by default, plus
   settings for semicolons, quotes and line width.
+- **Error Lens:** errors and warnings are printed at the end of their line, the line is tinted and
+  the gutter is marked. Lenses, Problems and Output wait until you stop typing (Settings → Editor →
+  Error Check Delay: 0.4 s, 0.9 s or 1.5 s), so half-typed code never floods the panel, and the last
+  working preview keeps running. `F8` / `Shift+F8` jump between problems. When the last error is
+  fixed the header pill turns green and says **Fixed** for a moment.
+- **Readable suggestions:** matched letters stay bold and visible on the selected row in every theme.
+- **Tabs remember where you were:** cursor and scroll position are restored when you switch files.
+- **Coding streak:** the flame in the status bar shows your streak; click it for today's typing time,
+  edits, your best streak and a 7-day chart. Stored only in your browser.
+- **Power Mode** (Settings → Editor, off by default): sparks fly from the cursor as you type, with a
+  combo counter. Skipped when your system asks for reduced motion.
+- **Spell check:** misspelled words in comments, strings, JSX/HTML text and Markdown get a blue
+  underline. Code names, imports, URLs and code blocks are skipped. Works offline (Hunspell English
+  dictionary, MIT/BSD). `Ctrl+.` shows suggestions and **Add to dictionary**.
+- **Grammar check:** repeated words, a/an, "could of", "more then", lowercase "i", missing capitals.
+  `Ctrl+.` applies the fix. Both checks have switches in Settings → Editor.
+- **Custom Dictionary** in Settings → Editor; **TODO highlighting** for TODO/FIXME/HACK/BUG/NOTE/XXX.
 - Multi-cursor, move/copy line, sticky scroll, bracket-pair colors, minimap, find and replace,
   go to line, go to symbol, and the error markers on the scrollbar.
 
@@ -102,7 +119,8 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 - **Bottom panel** with four tabs, docked at the bottom, on the right, or maximized full-screen
   (layout buttons in the panel header, or the `View: Move Panel…` commands):
   - **Problems:** errors and warnings; click one to jump to it.
-  - **Output:** what your page's JavaScript logs (`console.log`, warnings, errors).
+  - **Output:** what your page's JavaScript logs (`console.log`, warnings, errors). Build errors show
+    once as a card with clickable `file:line` links and update in place instead of piling up.
   - **Debug Console:** a REPL for the active workspace — evaluates in the live page for web/React,
     in the persistent Pyodide interpreter for Python (state is shared with your last run), and as a
     remote expression eval for the compiled languages.

@@ -23,12 +23,13 @@ export type ConsoleEntry = {
   time: number
   count: number
   key: string
-  source: 'page' | 'repl'
+  source: 'page' | 'repl' | 'build'
+  problems?: Problem[]
 }
 
 export type Problem = {
   id: string
-  severity: 'error' | 'warning'
+  severity: 'error' | 'warning' | 'info'
   message: string
   file?: string
   line?: number

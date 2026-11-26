@@ -11,7 +11,7 @@ type SettingRow = {
   label: string
   description: string
   keywords: string
-  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'suggest' | 'toggle'
+  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'delay' | 'suggest' | 'toggle' | 'words'
 }
 
 const ROWS: SettingRow[] = [
@@ -34,6 +34,13 @@ const ROWS: SettingRow[] = [
   { id: 'jsAcceptSuggestions', group: 'Editor', label: 'Fill In JavaScript Suggestions', description: 'Enter or Tab always inserts the highlighted suggestion. Off: nothing is filled in while you type: no faint ghost-text preview, and punctuation like ( or . never accepts a suggestion. On: punctuation and inline previews fill in the selected suggestion too, like VS Code.', keywords: 'autocomplete accept enter tab commit character preview ghost inline javascript typescript', control: 'toggle' },
   { id: 'emmet', group: 'Editor', label: 'Emmet', description: 'Expand abbreviations like div.card>h2+p or ul>li*3 with Tab in JSX, TSX, HTML, and CSS.', keywords: 'emmet abbreviation expand html jsx css', control: 'toggle' },
   { id: 'reactSnippets', group: 'Editor', label: 'React Snippets', description: 'Suggest rfc, rafce, us (useState), ue (useEffect), ur, um, ucb, jmap, clg, and more.', keywords: 'snippet react rfc rafce usestate useeffect', control: 'toggle' },
+  { id: 'errorLens', group: 'Editor', label: 'Error Lens', description: 'Print each error and warning at the end of its line, tint the line, and mark it in the gutter. Lenses wait until you stop typing and hide on the line you are editing.', keywords: 'error lens inline diagnostics problems highlight squiggle warning gutter', control: 'toggle' },
+  { id: 'errorDelay', group: 'Editor', label: 'Error Check Delay', description: 'How long to wait after your last keystroke before build errors are logged to Output, listed in Problems, and shown as Error Lens messages. Fixing an error clears it right away.', keywords: 'error delay debounce typing problems output lens wait idle', control: 'delay' },
+  { id: 'spellCheck', group: 'Editor', label: 'Spell Check', description: 'Underline misspelled words in blue in comments, strings, JSX and HTML text, and Markdown or .txt files. Code names are never flagged. Press Ctrl+. on a word for suggestions or to add it to your dictionary. Works offline.', keywords: 'spell spelling check typo dictionary words cspell', control: 'toggle' },
+  { id: 'grammarCheck', group: 'Editor', label: 'Grammar Check', description: 'Catch repeated words, a/an mistakes, "could of", "more then", a lowercase "i" and missing capitals in your text. Ctrl+. offers the fix.', keywords: 'grammar check repeated word a an could of then than capital punctuation', control: 'toggle' },
+  { id: 'userWords', group: 'Editor', label: 'Custom Dictionary', description: 'Words you added with "Add to dictionary". They are never flagged as misspelled. Type a word and press Enter to add one here.', keywords: 'dictionary custom words spelling ignore add', control: 'words' },
+  { id: 'todoHighlight', group: 'Editor', label: 'Highlight TODOs', description: 'Color TODO, FIXME, HACK, BUG, NOTE and XXX inside comments so they stand out.', keywords: 'todo fixme hack bug note highlight comment tag', control: 'toggle' },
+  { id: 'powerMode', group: 'Editor', label: 'Power Mode', description: 'Colorful sparks fly from the cursor as you type, and a combo counter counts fast streaks. Off by default; skipped when your system asks for reduced motion.', keywords: 'power mode particles sparks combo fun typing effect animation', control: 'toggle' },
   { id: 'inlayHints', group: 'Editor', label: 'Inlay Hints', description: 'Show function return types inline in .ts and .tsx files, such as : Element after a component. Never shown in .js or .jsx files, and parameter names are never shown.', keywords: 'inlay hints return type typescript', control: 'toggle' },
   { id: 'fontLigatures', group: 'Editor', label: 'Font Ligatures', description: 'Render sequences such as =>, !==, and >= as single glyphs. Cascadia Code and Fira Code include a full ligature set.', keywords: 'ligature font calt liga cascadia fira', control: 'toggle' },
   { id: 'tabSize', group: 'Editor', label: 'Tab Size', description: 'The number of spaces a tab is equal to.', keywords: 'tab indent spaces', control: 'tabs' },
@@ -218,6 +225,15 @@ function Control({ row, settings, onChange }: { row: SettingRow; settings: Setti
       </select>
     )
   }
+  if (row.control === 'delay') {
+    return (
+      <select className={selectClass} value={settings.errorDelay} onChange={(event) => onChange({ errorDelay: Number(event.target.value) as 400 | 900 | 1500 })}>
+        <option value={400}>Fast (0.4 s)</option>
+        <option value={900}>Balanced (0.9 s)</option>
+        <option value={1500}>Relaxed (1.5 s)</option>
+      </select>
+    )
+  }
   if (row.control === 'tabs') {
     return (
       <select className={selectClass} value={settings.tabSize} onChange={(event) => onChange({ tabSize: Number(event.target.value) as 2 | 4 })}>
@@ -278,6 +294,7 @@ function Control({ row, settings, onChange }: { row: SettingRow; settings: Setti
       </select>
     )
   }
+  if (row.control === 'words') return <WordList words={settings.userWords} onChange={(userWords) => onChange({ userWords })} />
   const checked = Boolean(settings[row.id])
   return (
     <button
@@ -294,6 +311,43 @@ function Control({ row, settings, onChange }: { row: SettingRow; settings: Setti
       />
       <span className="sr-only">{checked ? 'on' : 'off'}</span>
     </button>
+  )
+}
+
+function WordList({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const word = draft.trim().toLowerCase()
+    if (/^[a-z']{1,40}$/.test(word) && !words.includes(word)) onChange([...words, word].sort())
+    setDraft('')
+  }
+  return (
+    <div className="grid gap-2" data-testid="user-words">
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') add()
+        }}
+        placeholder="Add a word"
+        aria-label="Add a word to your dictionary"
+        className="w-full rounded-lg border border-fg/10 bg-fg/5 px-2 py-1.5 text-sm outline-none focus:border-accent/60"
+      />
+      {words.length ? (
+        <div className="flex max-h-28 flex-wrap gap-1 overflow-auto">
+          {words.map((word) => (
+            <span key={word} className="flex items-center gap-1 rounded-full bg-fg/10 py-0.5 pl-2 pr-1 text-xs text-fg">
+              {word}
+              <button type="button" aria-label={`Remove ${word}`} onClick={() => onChange(words.filter((item) => item !== word))} className="rounded-full p-0.5 text-muted hover:bg-fg/10 hover:text-fg">
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted/75">No words yet.</p>
+      )}
+    </div>
   )
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Link2, Mail, MonitorDown, MousePointer2, WifiOff, X } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, WifiOff, X } from 'lucide-react'
 import { FileIcon } from '../components/FileIcon'
 import { installStore } from '../lib/install'
 import { CREATOR, GitHubIcon, GitHubStarButton, Kbd, Logo, REPO, SiteLayout } from './SiteLayout'
@@ -135,7 +135,7 @@ function Hero() {
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-24">
         <div className="max-w-4xl">
           <p data-reveal className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/[0.03] py-1 pl-1.5 pr-3 font-code text-[11px] text-muted">
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.0</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.5</span>
             open source · MIT · runs 100% in your browser
           </p>
           <h1 data-reveal style={delay(80)} className="mt-6 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[92px]">
@@ -499,10 +499,12 @@ function DiagnosticsDemo() {
         <p>
           <span className="text-[#c586c0]">return</span> &lt;div&gt;
         </p>
-        <p className="underline decoration-rose-400 decoration-wavy underline-offset-4">{'  {title'}</p>
+        <p className="-mx-3 border-l-2 border-rose-400 bg-rose-400/10 px-3">
+          <span className="underline decoration-rose-400 decoration-wavy underline-offset-4">{'  {title'}</span>
+          <span className="ml-4 rounded bg-rose-400/15 px-1.5 text-[10.5px] italic text-rose-300">{"\u2716 '}' expected."}</span>
+        </p>
         <p>&lt;/div&gt;</p>
         <span className="absolute right-1 top-9 h-3 w-1 rounded-sm bg-rose-400" />
-        <p className="mt-3 rounded border border-rose-400/30 bg-rose-400/10 px-2 py-1 text-[10.5px] text-rose-300">{"'}' expected."}</p>
       </div>
     </div>
   )
@@ -553,18 +555,24 @@ function Workbench() {
         <Tile index={2} className="lg:col-span-2" title="A terminal for your files" body="ls, cat, touch, mkdir, node script.js, python main.py — next to Problems, Output and a Debug Console that doubles as a REPL.">
           <TerminalDemo />
         </Tile>
-        <Tile index={3} className="lg:col-span-2" title="Errors you can't miss" body="Red squiggles, a red mark on the scrollbar, and a red file in the Explorer with an error count.">
+        <Tile index={3} className="lg:col-span-2" title="Errors you can't miss" body="Error Lens prints the message at the end of the line, tints it red, and marks the gutter, plus squiggles and a red file in the Explorer. It waits until you stop typing.">
           <DiagnosticsDemo />
         </Tile>
         <Tile index={4} className="sm:col-span-2 lg:col-span-2" title="Ctrl+click to jump" body="Go to definition across .js, .jsx, .ts and .tsx. Auto-imports, auto rename tags and Emmet included.">
           <DefinitionDemo />
         </Tile>
       </div>
-      <div data-reveal className="mt-4 grid gap-4 rounded-2xl border border-fg/[0.09] bg-sidebar/70 p-6 sm:grid-cols-3">
+      <div data-reveal className="mt-4 grid gap-4 rounded-2xl border border-fg/[0.09] bg-sidebar/70 gap-y-6 p-6 sm:grid-cols-3">
         {[
           { icon: <Download size={18} />, title: 'Download a real project', body: 'One file, a folder, or a runnable Vite app.' },
           { icon: <Link2 size={18} />, title: 'Share in one link', body: 'The whole project is packed into the URL.' },
           { icon: <WifiOff size={18} />, title: 'Install and go offline', body: 'Install from Chrome or Edge for its own window.' },
+          { icon: <Flame size={18} />, title: 'Keep a streak going', body: 'Days in a row, time typed today, and a 7-day chart. Stays on your device.' },
+          { icon: <Sparkles size={18} />, title: 'Power Mode', body: 'Sparks off the cursor and a combo counter, if you want them.' },
+          { icon: <MapPin size={18} />, title: 'Back where you left off', body: 'Every tab keeps its cursor and scroll position.' },
+          { icon: <SpellCheck size={18} />, title: 'Spell check that knows code', body: 'Typos in comments, strings and text are underlined. Variable names never are.' },
+          { icon: <Languages size={18} />, title: 'Grammar help', body: 'Repeated words, a/an, "could of" and more, with a one-key fix.' },
+          { icon: <Check size={18} />, title: 'TODOs that stand out', body: 'TODO, FIXME and NOTE in comments get their own colors.' },
         ].map((item) => (
           <div key={item.title} className="flex gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-fg/10 text-accent">{item.icon}</span>

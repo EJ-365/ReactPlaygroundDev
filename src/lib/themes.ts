@@ -320,6 +320,7 @@ export function monacoThemeData(theme: ThemeDef) {
     { token: 'string.key.json', foreground: strip(s.variable) },
     { token: 'string.value.json', foreground: strip(s.string) },
   ]
+  const match = theme.kind === 'light' ? '#0066bf' : theme.kind === 'contrast' ? '#ffd08a' : s.constant
   return {
     base: (theme.kind === 'light' ? 'vs' : theme.kind === 'contrast' ? 'hc-black' : 'vs-dark') as 'vs' | 'vs-dark' | 'hc-black',
     inherit: true,
@@ -340,7 +341,15 @@ export function monacoThemeData(theme: ThemeDef) {
       'editorWidget.border': `${ui.fg}26`,
       'editorSuggestWidget.background': ui.elevated,
       'editorSuggestWidget.border': `${ui.fg}26`,
-      'editorSuggestWidget.selectedBackground': `${ui.accent}40`,
+      'editorSuggestWidget.foreground': ui.fg,
+      'editorSuggestWidget.selectedBackground': theme.kind === 'contrast' ? '#f3851833' : `${ui.accent}40`,
+      'editorSuggestWidget.selectedForeground': ui.fg,
+      'editorSuggestWidget.selectedIconForeground': ui.fg,
+      'editorSuggestWidget.highlightForeground': match,
+      'editorSuggestWidget.focusHighlightForeground': match,
+      'list.highlightForeground': match,
+      'list.focusHighlightForeground': match,
+      'list.focusOutline': theme.kind === 'contrast' ? ui.accent : '#00000000',
       'editorHoverWidget.background': ui.elevated,
       'editorHoverWidget.border': `${ui.fg}26`,
       'editorStickyScroll.background': ui.editor,
@@ -354,6 +363,11 @@ export function monacoThemeData(theme: ThemeDef) {
       'editorBracketHighlight.foreground5': s.string,
       'editorBracketHighlight.foreground6': s.attr,
       'editorBracketHighlight.unexpectedBracket.foreground': '#f14c4c',
+      'editorError.foreground': theme.kind === 'light' ? '#e51400' : '#f14c4c',
+      'editorWarning.foreground': theme.kind === 'light' ? '#bf8803' : '#e2b93d',
+      'editorInfo.foreground': theme.kind === 'light' ? '#1a85ff' : '#3794ff',
+      'editorOverviewRuler.errorForeground': '#f14c4ccc',
+      'editorOverviewRuler.warningForeground': '#e2b93dcc',
       'focusBorder': `${ui.accent}00`,
     },
   }

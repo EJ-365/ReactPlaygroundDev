@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AlertTriangle, Bug, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Bug, Info, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import type { ConsoleEntry, ConsoleTab, PanelLayout, Problem, Ser } from '../types'
 import type { RunHandle } from '../lib/nodeRunner'
@@ -32,7 +32,7 @@ export function ConsolePanel(props: Props) {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const [running, setRunning] = useState(false)
   const terminal = useRef({ stop: () => {}, clear: () => {} })
-  const output = useMemo(() => props.entries.filter((entry) => entry.source === 'page'), [props.entries])
+  const output = useMemo(() => props.entries.filter((entry) => entry.source === 'page' || entry.source === 'build'), [props.entries])
   const debug = useMemo(() => props.entries.filter((entry) => entry.source === 'repl'), [props.entries])
   const outputErrors = output.filter((entry) => entry.level === 'error').length
   const filter = filters[props.tab] ?? ''
@@ -123,7 +123,7 @@ export function ConsolePanel(props: Props) {
         </div>
       </header>
       {props.tab === 'problems' && <ProblemsView problems={props.problems} onReveal={props.onReveal} />}
-      {props.tab === 'output' && <OutputView entries={output} filter={filter} />}
+      {props.tab === 'output' && <OutputView entries={output} filter={filter} onReveal={props.onReveal} />}
       {props.tab === 'debug' && <DebugView entries={debug} filter={filter} onEval={props.onEval} />}
       <TerminalView shell={props.shell} active={props.tab === 'terminal'} onRunning={setRunning} controls={terminal} />
     </section>
@@ -208,14 +208,16 @@ const LEVEL_TONE: Partial<Record<ConsoleEntry['level'], string>> = {
   debug: 'text-muted',
 }
 
-function OutputView({ entries, filter }: { entries: ConsoleEntry[]; filter: string }) {
+function OutputView({ entries, filter, onReveal }: { entries: ConsoleEntry[]; filter: string; onReveal: (problem: Problem) => void }) {
   const visible = useMemo(() => entries.filter((entry) => matches(entry, filter)), [entries, filter])
   const { scroller, onScroll } = useStickyScroll(visible)
   return (
     <div ref={scroller} onScroll={onScroll} data-testid="output-view" className="min-h-0 flex-1 overflow-auto bg-editor px-3 py-1.5 font-mono leading-[1.6]">
       {visible.length === 0 && <p className="py-6 text-center font-sans text-xs text-muted/75">Nothing printed yet. <code>console.log</code> output from your page shows up here.</p>}
       {visible.map((entry) =>
-        entry.level === 'system' ? (
+        entry.problems?.length ? (
+          <BuildErrorCard key={entry.id} entry={entry} problems={entry.problems} onReveal={onReveal} />
+        ) : entry.level === 'system' ? (
           <div key={entry.id} className="mt-1 text-muted/70 first:mt-0">
             [{new Date(entry.time).toLocaleTimeString()}] {entry.args.map((arg) => formatSer(arg, true)).join(' ')}
           </div>
@@ -227,6 +229,37 @@ function OutputView({ entries, filter }: { entries: ConsoleEntry[]; filter: stri
           </div>
         ),
       )}
+    </div>
+  )
+}
+
+function BuildErrorCard({ entry, problems, onReveal }: { entry: ConsoleEntry; problems: Problem[]; onReveal: (problem: Problem) => void }) {
+  const shown = problems.slice(0, 8)
+  return (
+    <div data-testid="build-error" className="animate-pop my-1.5 overflow-hidden rounded-md border border-rose-400/25 bg-rose-500/[0.06]">
+      <div className="flex items-center gap-2 border-b border-rose-400/15 px-2.5 py-1 font-sans text-[11px] font-medium uppercase tracking-wide text-rose-200/90">
+        <Bug size={12} />
+        {problems.length === 1 ? '1 build error' : `${problems.length} build errors`}
+        <span className="ml-auto font-mono font-normal normal-case tracking-normal text-muted/70">{new Date(entry.time).toLocaleTimeString()}</span>
+      </div>
+      {shown.map((problem) => (
+        <button
+          key={problem.id}
+          type="button"
+          title={problem.file ? `Go to ${problem.file}${problem.line ? `:${problem.line}` : ''}` : undefined}
+          onClick={() => onReveal(problem)}
+          className="group flex w-full items-baseline gap-2 px-2.5 py-0.5 text-left hover:bg-rose-500/10"
+        >
+          {problem.file && (
+            <span className="shrink-0 text-sky-300 underline-offset-2 group-hover:underline">
+              {problem.file}
+              {problem.line ? `:${problem.line}` : ''}
+            </span>
+          )}
+          <span className="min-w-0 whitespace-pre-wrap break-words text-rose-200">{problem.message}</span>
+        </button>
+      ))}
+      {problems.length > shown.length && <div className="px-2.5 py-0.5 font-sans text-[11px] text-muted">+{problems.length - shown.length} more in Problems</div>}
     </div>
   )
 }
@@ -486,16 +519,18 @@ function Prompt({ root, cwd }: { root: string; cwd: string }) {
 
 function ProblemsView({ problems, onReveal }: { problems: Problem[]; onReveal: (problem: Problem) => void }) {
   if (!problems.length) return <p className="px-4 py-8 text-center text-xs text-muted/75">No problems detected.</p>
+  const rank = { error: 0, warning: 1, info: 2 }
+  const sorted = [...problems].sort((a, b) => rank[a.severity] - rank[b.severity])
   return (
     <div className="min-h-0 flex-1 overflow-auto py-1">
-      {problems.map((problem) => (
+      {sorted.map((problem) => (
         <button
           key={problem.id}
           type="button"
           onClick={() => onReveal(problem)}
           className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-fg/[0.04]"
         >
-          {problem.severity === 'error' ? <Bug size={14} className="mt-0.5 shrink-0 text-rose-300" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-300" />}
+          {problem.severity === 'error' ? <Bug size={14} className="mt-0.5 shrink-0 text-rose-300" /> : problem.severity === 'warning' ? <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-300" /> : <Info size={14} className="mt-0.5 shrink-0 text-sky-300" />}
           <span className="min-w-0">
             <span className="block text-[13px] text-fg">{problem.message}</span>
             <span className="text-[11px] text-muted/75">

@@ -5,9 +5,50 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '1.2.0'
+export const APP_VERSION = '1.5.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '1.5.0',
+    date: '2026-11-25',
+    title: 'Spelling and grammar checks',
+    items: [
+      'Spell check: misspelled words get a blue underline in comments, strings, JSX and HTML text, and Markdown or .txt files. Variable names, imports, class names, URLs and code blocks are left alone. It runs offline with an English dictionary',
+      'Grammar check: catches repeated words, a/an mistakes, "could of", "more then", "alot", a lowercase "i", a missing capital after a full stop, and stray spaces around commas',
+      'Press Ctrl+. on an underlined word to pick a suggestion, apply the grammar fix, or add the word to your dictionary',
+      'Custom Dictionary in Settings → Editor lists the words you added. You can add or remove words there',
+      'The status bar shows how many spelling and grammar notes the file has. Click it to jump to the next one with its fixes open',
+      'TODO, FIXME, HACK, BUG, NOTE and XXX in comments are now colored so they stand out (Settings → Editor → Highlight TODOs)',
+      'Spelling and grammar notes are listed in Problems with a blue info icon, after errors and warnings. They wait until you stop typing, like errors do',
+    ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-11-24',
+    title: 'Readable suggestions, Power Mode and coding streaks',
+    items: [
+      'Fixed: the selected row in the suggestion list no longer hides the letters you typed. Matched letters are bold and readable in every theme, including High Contrast',
+      'The suggestion list has rounded corners, a soft shadow and a quick fade-in',
+      'Each tab remembers its cursor and scroll position, so switching files puts you back where you left off',
+      'When you fix the last error the header pill turns green and says Fixed for a moment before going back to Live',
+      'Coding streak in the status bar: click it for your current and best streak, today\'s typing time and edits, and a 7-day chart. It is stored only in this browser',
+      'Power Mode (Settings → Editor, off by default): colored sparks come off the cursor as you type and a combo counter counts fast runs. It turns itself off when your system asks for reduced motion',
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-11-22',
+    title: 'Error Lens and calm error checking',
+    items: [
+      'Fixed: Output no longer logs a new error on every keystroke. Build errors wait until you stop typing (0.9 s by default) and appear once, as a card that updates in place',
+      'Error Lens: each error and warning is printed at the end of its line, with a tinted line and a gutter marker. It hides on the line you are editing and returns when you pause',
+      'While code is half-typed the last working preview keeps running, and the header pill shows Typing instead of flashing Error',
+      'Click a file:line in the Output error card, the preview error banner, or the red Error pill to jump straight to the problem',
+      'Python reruns once you pause instead of on every keystroke',
+      'New settings: Error Lens and Error Check Delay (Fast 0.4 s, Balanced 0.9 s, Relaxed 1.5 s) under Settings → Editor',
+      'Brighter squiggles and scrollbar marks for errors and warnings in every theme; F8 / Shift+F8 jump between problems',
+    ],
+  },
   {
     version: '1.2.0',
     date: '2026-10-04',

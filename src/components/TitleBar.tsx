@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { BookOpen, Braces, ChevronsUp, Download, Eye, Keyboard, MonitorDown, Palette, PanelBottom, PanelLeft, Play, RotateCcw, Settings, Share2 } from 'lucide-react'
 import { Logo } from './Logo'
 import { installStore } from '../lib/install'
@@ -24,12 +24,30 @@ type Props = {
   compact: boolean
   workspace: WorkspaceId
   onWorkspace: (workspace: WorkspaceId) => void
+  onProblems?: () => void
 }
 
-export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePreview, onToggleConsole, onDownload, onSettings, onShortcuts, onThemes, onShare, onHide, previewOpen, consoleOpen, compact, workspace, onWorkspace }: Props) {
+export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePreview, onToggleConsole, onDownload, onSettings, onShortcuts, onThemes, onShare, onHide, previewOpen, consoleOpen, compact, workspace, onWorkspace, onProblems }: Props) {
   const install = useSyncExternalStore(installStore.subscribe, installStore.get)
   const phase = useSyncExternalStore(statusStore.subscribe, () => statusStore.get().phase)
-  const label = phase === 'building' ? 'Building' : phase === 'error' ? 'Error' : phase === 'ready' ? 'Live' : 'Starting'
+  const hadError = useRef(false)
+  const [fixed, setFixed] = useState(false)
+  useEffect(() => {
+    if (phase === 'error') {
+      hadError.current = true
+      setFixed(false)
+      return
+    }
+    if (phase !== 'ready' || !hadError.current) return
+    hadError.current = false
+    setFixed(true)
+  }, [phase])
+  useEffect(() => {
+    if (!fixed) return
+    const timer = window.setTimeout(() => setFixed(false), 2400)
+    return () => window.clearTimeout(timer)
+  }, [fixed])
+  const label = fixed ? 'Fixed' : phase === 'waiting' ? 'Typing' : phase === 'building' ? 'Building' : phase === 'error' ? 'Error' : phase === 'ready' ? 'Live' : 'Starting'
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-fg/10 bg-sidebar px-3" data-testid="title-bar" data-tour="header">
       {compact && (
@@ -57,10 +75,19 @@ export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePr
           </button>
         ))}
       </div>
-      <div className={`ml-3 hidden items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] sm:flex ${phase === 'error' ? 'border-rose-400/30 text-rose-200' : 'border-fg/10 text-fg/80'}`}>
-        <span className={`h-1.5 w-1.5 rounded-full ${phase === 'building' || phase === 'booting' ? 'animate-pulse bg-amber-300' : phase === 'error' ? 'bg-rose-400' : 'bg-emerald-400'}`} />
+      <button
+        type="button"
+        data-testid="status-pill"
+        title={fixed ? 'All errors fixed. The preview is live again.' : phase === 'error' ? 'Show problems' : phase === 'waiting' ? 'Errors are checked once you stop typing' : 'Preview status'}
+        onClick={phase === 'error' ? onProblems : undefined}
+        className={`ml-3 hidden items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] transition-colors sm:flex ${fixed ? 'pill-fixed cursor-default border-emerald-400/40 bg-emerald-500/15 text-emerald-300' : phase === 'error' ? 'cursor-pointer border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20' : phase === 'waiting' ? 'cursor-default border-sky-400/25 text-sky-200' : 'cursor-default border-fg/10 text-fg/80'}`}
+      >
+        <span className="relative flex h-1.5 w-1.5">
+          {(phase === 'ready' || phase === 'error') && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${phase === 'error' ? 'bg-rose-400' : 'bg-emerald-400'}`} style={{ animationIterationCount: 2 }} key={phase} />}
+          <span className={`relative h-1.5 w-1.5 rounded-full ${phase === 'building' || phase === 'booting' ? 'animate-pulse bg-amber-300' : phase === 'waiting' ? 'animate-pulse bg-sky-300' : phase === 'error' ? 'bg-rose-400' : 'bg-emerald-400'}`} />
+        </span>
         {label}
-      </div>
+      </button>
       <div className="ml-auto flex items-center gap-1">
         {install === 'available' && (
           <button

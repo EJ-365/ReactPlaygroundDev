@@ -34,6 +34,8 @@ export type ProjectDialog =
   | { type: 'delete-folder'; path: string }
   | { type: 'reset' }
 
+const settleDelay = () => settingsStore.get().errorDelay
+
 function sameProblems(a: Problem[], b: Problem[]) {
   if (a.length !== b.length) return false
   return a.every((problem, index) => problem.id === b[index]?.id && problem.message === b[index]?.message)
@@ -52,6 +54,9 @@ export function useProject() {
   const runRequested = useRef(false)
   const usedCdn = useRef(false)
   const lastError = useRef('')
+  const lastEditAt = useRef(0)
+  const settleTimer = useRef(0)
+  const pythonTimer = useRef(0)
   const previewRef = useRef('')
   const entryId = useRef(1)
   const evalId = useRef(1)
@@ -234,6 +239,44 @@ export function useProject() {
     [frameReady, postToTerminal, pushEntry, workspace],
   )
 
+  const reportProblems = useCallback(
+    (problems: Problem[], ok: boolean, now: boolean) => {
+      window.clearTimeout(settleTimer.current)
+      const errors = problems.filter((problem) => problem.severity === 'error')
+      const commit = () => {
+        setBuildProblems((prev) => (sameProblems(prev, problems) ? prev : problems))
+        if (!ok) statusStore.setPhase('error')
+        const signature = errors.map((problem) => `${problem.file ?? ''}:${problem.line ?? ''}:${problem.message}`).join('\n')
+        if (signature === lastError.current) return
+        lastError.current = signature
+        queue.current = queue.current.filter((entry) => entry.source !== 'build')
+        setEntries((prev) => (prev.some((entry) => entry.source === 'build') ? prev.filter((entry) => entry.source !== 'build') : prev))
+        if (!errors.length) return
+        const summary = errors.map((problem) => `${problem.file ? `${problem.file}${problem.line ? `:${problem.line}` : ''} ` : ''}${problem.message}`).join('\n')
+        flushEntries([
+          {
+            id: entryId.current++,
+            level: 'error',
+            args: [{ t: 'string', v: summary }],
+            time: Date.now(),
+            count: 1,
+            key: `build:${signature}`,
+            source: 'build',
+            problems: errors,
+          },
+        ])
+      }
+      const idle = Date.now() - lastEditAt.current
+      if (now || !errors.length || idle >= settleDelay()) {
+        commit()
+        return
+      }
+      if (!ok) statusStore.setPhase('waiting')
+      settleTimer.current = window.setTimeout(commit, settleDelay() - idle)
+    },
+    [flushEntries],
+  )
+
   const publish = useCallback(async () => {
     if (runLock.current) {
       rerun.current = true
@@ -251,48 +294,39 @@ export function useProject() {
         const kind = WORKSPACES[workspace].kind
         const shouldRun = runRequested.current
         runRequested.current = false
-        if (kind === 'python') runProgram(snapshot)
-        else if (kind === 'lang' && shouldRun) runProgram(snapshot)
+        window.clearTimeout(pythonTimer.current)
+        if (kind === 'python') {
+          if (shouldRun) runProgram(snapshot)
+          else pythonTimer.current = window.setTimeout(() => runProgram({ ...filesRef.current }), settleDelay())
+        } else if (kind === 'lang' && shouldRun) runProgram(snapshot)
         else if (kind === 'script' && shouldRun && previewRef.current === result.html) {
           pushEntry('system', [{ t: 'string', v: `Running ${WORKSPACES[workspace].entry}` }])
           iframeRef.current?.contentWindow?.location.reload()
         }
         usedCdn.current = result.useCdn
-        setBuildProblems(result.problems)
-        const signature = result.problems
-          .filter((problem) => problem.severity === 'error')
-          .map((problem) => problem.message)
-          .join('\n')
-        if (signature && signature !== lastError.current) {
-          pushEntry('error', [{ t: 'string', v: signature }])
-        }
-        lastError.current = signature
-        if (previewRef.current !== result.html) {
+        const swap = previewRef.current !== result.html && (result.ok || shouldRun || !previewRef.current)
+        if (swap) {
           previewRef.current = result.html
           if (!preserveRef.current) {
             queue.current = queue.current.filter((entry) => entry.source === 'repl')
             setEntries((prev) => prev.filter((entry) => entry.source === 'repl'))
+            lastError.current = ''
           }
           pushEntry('system', [{ t: 'string', v: `Running ${WORKSPACES[workspace].entry}` }])
           setPreviewHtml(result.html)
         } else if (result.ok) {
           statusStore.setPhase('ready')
         }
-        if (!result.ok) statusStore.setPhase('error')
+        reportProblems(result.problems, result.ok, shouldRun)
       } while (rerun.current)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The preview could not be compiled.'
-      statusStore.setPhase('error')
-      setBuildProblems([
-        { id: 'compiler', severity: 'error', message, source: 'build' },
-      ])
-      if (message !== lastError.current) pushEntry('error', [{ t: 'string', v: message }])
-      lastError.current = message
+      reportProblems([{ id: 'compiler', severity: 'error', message, source: 'build' }], false, true)
     } finally {
       runLock.current = false
       if (rerun.current) void publish()
     }
-  }, [pushEntry, runProgram, workspace])
+  }, [pushEntry, reportProblems, runProgram, workspace])
 
   const schedule = useCallback(
     (immediate = false) => {
@@ -348,6 +382,7 @@ export function useProject() {
     (path: string, value: string) => {
       if (filesRef.current[path] === value) return
       filesRef.current[path] = value
+      lastEditAt.current = Date.now()
       schedule()
       persist(path)
       editEvents.emit()
@@ -633,8 +668,9 @@ export function useProject() {
   const format = useCallback(() => editorRef.current?.format(), [])
 
   const clearConsole = useCallback((source?: ConsoleEntry['source']) => {
-    queue.current = source ? queue.current.filter((entry) => entry.source !== source) : []
-    setEntries((prev) => (source ? prev.filter((entry) => entry.source !== source) : []))
+    const drop = (entry: ConsoleEntry) => entry.source === source || (source === 'page' && entry.source === 'build')
+    queue.current = source ? queue.current.filter((entry) => !drop(entry)) : []
+    setEntries((prev) => (source ? prev.filter((entry) => !drop(entry)) : []))
   }, [])
 
   const evalCache = useRef(new Map<string, { ok: boolean; text: string }>())

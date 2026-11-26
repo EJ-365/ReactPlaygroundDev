@@ -29,6 +29,13 @@ export type Settings = {
   emmet: boolean
   reactSnippets: boolean
   inlayHints: boolean
+  errorLens: boolean
+  errorDelay: 400 | 900 | 1500
+  powerMode: boolean
+  spellCheck: boolean
+  grammarCheck: boolean
+  todoHighlight: boolean
+  userWords: string[]
   formatOnSave: boolean
   formatOnPause: boolean
   formatSemicolons: boolean
@@ -65,6 +72,13 @@ export const DEFAULT_SETTINGS: Settings = {
   emmet: true,
   reactSnippets: true,
   inlayHints: true,
+  errorLens: true,
+  powerMode: false,
+  spellCheck: true,
+  grammarCheck: true,
+  todoHighlight: true,
+  userWords: [],
+  errorDelay: 900,
   formatOnSave: true,
   formatOnPause: true,
   formatSemicolons: false,
@@ -93,6 +107,15 @@ function clamp(settings: Partial<Settings> | null | undefined): Settings {
   next.emmet = next.emmet !== false
   next.reactSnippets = next.reactSnippets !== false
   next.inlayHints = next.inlayHints !== false
+  next.errorLens = next.errorLens !== false
+  next.powerMode = next.powerMode === true
+  next.spellCheck = next.spellCheck !== false
+  next.grammarCheck = next.grammarCheck !== false
+  next.todoHighlight = next.todoHighlight !== false
+  next.userWords = Array.isArray(next.userWords)
+    ? [...new Set(next.userWords.filter((word): word is string => typeof word === 'string' && /^[A-Za-z']{1,40}$/.test(word)).map((word) => word.toLowerCase()))].slice(0, 1000)
+    : []
+  if (next.errorDelay !== 400 && next.errorDelay !== 1500) next.errorDelay = 900
   next.formatOnSave = next.formatOnSave !== false
   next.formatOnPause = next.formatOnPause !== false
   next.formatSemicolons = next.formatSemicolons === true

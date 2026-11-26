@@ -310,7 +310,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
   }
 
   const errorCount = project.problems.filter((problem) => problem.severity === 'error').length
-  const warningCount = project.problems.length - errorCount
+  const warningCount = project.problems.filter((problem) => problem.severity === 'warning').length
 
   const problemFiles = useMemo(() => {
     const files = new Set<string>()
@@ -323,10 +323,10 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
   const fileProblems = useMemo(() => {
     const files: Record<string, FileProblems> = {}
     for (const problem of project.problems) {
-      if (!problem.file) continue
+      if (!problem.file || problem.severity === 'info') continue
       const entry = (files[problem.file] ??= { errors: 0, warnings: 0 })
       if (problem.severity === 'error') entry.errors += 1
-      else entry.warnings += 1
+      else if (problem.severity === 'warning') entry.warnings += 1
     }
     return files
   }, [project.problems])
@@ -626,6 +626,11 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         compact={!desktop}
         workspace={project.workspace}
         onWorkspace={switchWorkspace}
+        onProblems={() => {
+          project.setConsoleOpen(true)
+          project.setConsoleTab('problems')
+          project.setMobilePane('console')
+        }}
       />
       )}
       <div className="relative flex min-h-0 flex-1">

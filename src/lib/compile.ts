@@ -134,7 +134,7 @@ function toProblems(messages: esbuild.Message[], severity: 'error' | 'warning', 
       message: message.location?.lineText ? `${message.text}` : message.text,
       file,
       line: message.location?.line,
-      column: message.location?.column,
+      column: message.location ? message.location.column + 1 : undefined,
       source: 'build',
     }
   })

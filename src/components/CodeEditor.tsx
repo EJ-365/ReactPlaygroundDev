@@ -7,6 +7,9 @@ import { setIntellisenseFiles } from '../lib/intellisense'
 import { monacoUri, pathFromMonaco, setupMonaco, syncCrossLanguageLibs } from '../lib/monacoSetup'
 import { editorOptions, monacoThemeId, settingsStore, suggestOptions } from '../lib/settings'
 import { statusStore } from '../lib/statusStore'
+import { activityStore } from '../lib/activity'
+import { attachPowerMode } from '../lib/powerMode'
+import { attachSpellcheck } from '../lib/spellcheck'
 import type { EditorHandle, Problem } from '../types'
 
 type Props = {
@@ -29,6 +32,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
   const onOpenRef = useRef(onOpen)
   const getFilesRef = useRef(getFiles)
   const activeRef = useRef(active)
+  const viewStates = useRef(new Map<string, EditorApi.ICodeEditorViewState>())
   const [boot, setBoot] = useState<'loading' | 'ready' | string>('loading')
   const [generation, setGeneration] = useState(0)
   onEditRef.current = onEdit
@@ -53,6 +57,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
     let markerTimer = 0
     let syntaxTimer = 0
     let pauseTimer = 0
+    let lensTimer = 0
     let release = () => {}
 
     const bootEditor = async () => {
@@ -110,6 +115,11 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         return
       }
       editorRef.current = editor
+      const stopPower = attachPowerMode(editor)
+      const stopSpelling = attachSpellcheck(monaco, editor, (model) => pathFromMonaco(model.uri))
+      const activity = editor.onDidChangeModelContent((event) => {
+        if (!event.isFlush && editor.hasTextFocus()) activityStore.record(event.changes.length)
+      })
       statusStore.setLanguage(fileMeta(initial).language)
 
       const publishMarkers = () => {
@@ -122,10 +132,10 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
             const path = pathFromMonaco(model.uri)
             if (!(path in getFilesRef.current())) continue
             for (const marker of monaco.editor.getModelMarkers({ resource: model.uri })) {
-              if (marker.severity < 4) continue
+              if (marker.severity < 2) continue
               problems.push({
                 id: `${marker.owner}:${path}:${marker.startLineNumber}:${marker.startColumn}:${marker.message}`,
-                severity: marker.severity >= 8 ? 'error' : 'warning',
+                severity: marker.severity >= 8 ? 'error' : marker.severity >= 4 ? 'warning' : 'info',
                 message: marker.message,
                 file: path,
                 line: marker.startLineNumber,
@@ -136,6 +146,81 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
           }
           onMarkersRef.current(problems.slice(0, 200))
         }, 280)
+      }
+
+      const lens = editor.createDecorationsCollection()
+      let lensSpecs: EditorApi.IModelDeltaDecoration[] = []
+      let lastTyped = 0
+      const renderLens = () => {
+        window.clearTimeout(lensTimer)
+        const model = editor.getModel()
+        if (!model || model.isDisposed() || !settingsStore.get().errorLens) {
+          lensSpecs = []
+          lens.clear()
+          return
+        }
+        const idle = Date.now() - lastTyped
+        const wait = settingsStore.get().errorDelay
+        if (idle < wait) {
+          lensTimer = window.setTimeout(renderLens, wait - idle)
+          return
+        }
+        const byLine = new Map<number, { marker: EditorApi.IMarker; count: number }>()
+        for (const marker of monaco.editor.getModelMarkers({ resource: model.uri })) {
+          if (marker.severity < monaco.MarkerSeverity.Warning || marker.startLineNumber > model.getLineCount()) continue
+          const current = byLine.get(marker.startLineNumber)
+          if (!current) byLine.set(marker.startLineNumber, { marker, count: 1 })
+          else byLine.set(marker.startLineNumber, { marker: marker.severity > current.marker.severity ? marker : current.marker, count: current.count + 1 })
+        }
+        lensSpecs = [...byLine].flatMap(([line, { marker, count }]): EditorApi.IModelDeltaDecoration[] => {
+          const error = marker.severity >= monaco.MarkerSeverity.Error
+          const tone = error ? 'error' : 'warning'
+          const text = marker.message.split('\n')[0]
+          const message = text.length > 140 ? `${text.slice(0, 139)}…` : text
+          const column = model.getLineMaxColumn(line)
+          return [
+            {
+              range: new monaco.Range(line, 1, line, column),
+              options: { isWholeLine: true, className: `lens-line lens-line-${tone}`, linesDecorationsClassName: `lens-gutter lens-gutter-${tone}` },
+            },
+            {
+              range: new monaco.Range(line, column, line, column),
+              options: {
+                showIfCollapsed: true,
+                after: {
+                  content: `${error ? '\u2716' : '\u26a0'} ${message}${count > 1 ? `  (+${count - 1} more)` : ''}`,
+                  inlineClassName: `lens-text lens-text-${tone}`,
+                  cursorStops: monaco.editor.InjectedTextCursorStops.None,
+                },
+              },
+            },
+          ]
+        })
+        lens.set(lensSpecs)
+      }
+      const hideEditedLens = (event: EditorApi.IModelContentChangedEvent) => {
+        lastTyped = Date.now()
+        if (!lensSpecs.length) {
+          renderLens()
+          return
+        }
+        const touched = new Set<number>()
+        for (const change of event.changes) {
+          const start = change.range.startLineNumber
+          const end = start + change.text.split('\n').length - 1
+          for (let line = start; line <= end; line += 1) touched.add(line)
+        }
+        const ranges = lens.getRanges()
+        const kept = lensSpecs.flatMap((spec, index) => {
+          const range = ranges[index]
+          if (!range || touched.has(range.startLineNumber)) return []
+          return [{ ...spec, range }]
+        })
+        if (kept.length !== lensSpecs.length) {
+          lensSpecs = kept
+          lens.set(kept)
+        }
+        renderLens()
       }
 
       const syntax = editor.createDecorationsCollection()
@@ -343,6 +428,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       const subscriptions = [
         editor.onDidChangeModelContent((event) => {
           refreshSyntax()
+          hideEditedLens(event)
           if (suppress) return
           const model = editor.getModel()
           if (!model) return
@@ -355,6 +441,9 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
           }, 1000)
         }),
         editor.onDidChangeModel(() => {
+          lensSpecs = []
+          lastTyped = 0
+          renderLens()
           refreshSyntax()
           syncSuggest()
         }),
@@ -362,7 +451,11 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
           statusStore.setCursor(event.position.lineNumber, event.position.column)
           syncSuggest()
         }),
-        monaco.editor.onDidChangeMarkers(publishMarkers),
+        monaco.editor.onDidChangeMarkers((uris) => {
+          publishMarkers()
+          const model = editor.getModel()
+          if (model && uris.some((uri) => uri.toString() === model.uri.toString())) renderLens()
+        }),
         monaco.editor.registerEditorOpener({
           openCodeEditor(_source, resource, selectionOrPosition) {
             if (resource.scheme !== 'file') return false
@@ -412,6 +505,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         suggestMode = ''
         syncSuggest()
         refreshSyntax()
+        renderLens()
       })
       const host = editor.getContainerDomNode()
       const onWheel = (event: WheelEvent) => {
@@ -441,6 +535,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
           statusStore.setLanguage(fileMeta(nextActive).language)
           return
         }
+        viewStates.current.clear()
         editor.setModel(ensure(nextActive, files[nextActive] ?? ''))
         editor.setPosition({ lineNumber: 1, column: 1 })
         suppress = false
@@ -450,6 +545,11 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       handle.current.reveal = (path, line, column) => {
         if (isImageFile(path)) return
         const model = ensure(path, getFilesRef.current()[path] ?? '')
+        const current = editor.getModel()
+        if (current && current !== model) {
+          const state = editor.saveViewState()
+          if (state) viewStates.current.set(pathFromMonaco(current.uri), state)
+        }
         if (editor.getModel() !== model) editor.setModel(model)
         const position = { lineNumber: Math.max(1, line), column: Math.max(1, column) }
         editor.setPosition(position)
@@ -533,8 +633,12 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
 
       release = () => {
         stopSettings()
+        stopPower()
+        stopSpelling()
+        activity.dispose()
         host.removeEventListener('wheel', onWheel, { capture: true })
         syntax.clear()
+        lens.clear()
         subscriptions.forEach((item) => item.dispose())
         editor.dispose()
         for (const model of monaco.editor.getModels()) if (model.uri.scheme === 'file') model.dispose()
@@ -554,6 +658,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       window.clearTimeout(markerTimer)
       window.clearTimeout(syntaxTimer)
       window.clearTimeout(pauseTimer)
+      window.clearTimeout(lensTimer)
       release()
       editorRef.current = null
     }
@@ -574,7 +679,16 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       const uri = monacoUri(active)
       let model = monaco.editor.getModel(uri)
       if (!model || model.isDisposed()) model = monaco.editor.createModel(content, fileMeta(active).monaco, uri)
-      if (editor.getModel() !== model) editor.setModel(model)
+      const current = editor.getModel()
+      if (current !== model) {
+        if (current && !current.isDisposed()) {
+          const state = editor.saveViewState()
+          if (state) viewStates.current.set(pathFromMonaco(current.uri), state)
+        }
+        editor.setModel(model)
+        const saved = viewStates.current.get(active)
+        if (saved) editor.restoreViewState(saved)
+      }
       statusStore.setLanguage(fileMeta(active).language)
       const position = editor.getPosition()
       if (position) statusStore.setCursor(position.lineNumber, position.column)

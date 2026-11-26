@@ -1,4 +1,4 @@
-export type Phase = 'booting' | 'building' | 'ready' | 'error'
+export type Phase = 'booting' | 'building' | 'waiting' | 'ready' | 'error'
 
 type StatusSnap = {
   phase: Phase
