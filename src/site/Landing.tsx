@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, Timer, Trophy, WifiOff, X, ListTodo } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, Timer, Trophy, WifiOff, X, ListTodo, Swords, Headphones, CalendarDays, Bookmark, Rocket, Gauge } from 'lucide-react'
 import { FileIcon } from '../components/FileIcon'
 import { installStore } from '../lib/install'
 import { CREATOR, GitHubIcon, GitHubStarButton, Kbd, Logo, REPO, SiteLayout } from './SiteLayout'
@@ -135,7 +135,7 @@ function Hero() {
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-24">
         <div className="max-w-4xl">
           <p data-reveal className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/[0.03] py-1 pl-1.5 pr-3 font-code text-[11px] text-muted">
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.6</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v1.8</span>
             open source · MIT · runs 100% in your browser
           </p>
           <h1 data-reveal style={delay(80)} className="mt-6 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[92px]">
@@ -574,7 +574,13 @@ function Workbench() {
           { icon: <Languages size={18} />, title: 'Grammar help', body: 'Repeated words, a/an, "could of" and more, with a one-key fix.' },
           { icon: <Check size={18} />, title: 'TODOs that stand out', body: 'TODO, FIXME and NOTE in comments get their own colors.' },
           { icon: <Timer size={18} />, title: 'Focus timer', body: 'Pomodoro sessions in the status bar, with breaks and an optional Zen Mode.' },
-          { icon: <Trophy size={18} />, title: 'Levels and achievements', body: 'Earn XP, hit a daily goal, and unlock 16 badges.' },
+          { icon: <Trophy size={18} />, title: 'Levels and achievements', body: 'Earn XP, hit a daily goal, and unlock 18 badges.' },
+          { icon: <Swords size={18} />, title: 'A challenge every day', body: 'A fresh small project idea daily, from a counter to Snake. +75 XP when you finish.' },
+          { icon: <Headphones size={18} />, title: 'Focus sounds', body: 'Rain, brown or white noise while you focus. Works offline.' },
+          { icon: <CalendarDays size={18} />, title: '12-week heatmap', body: 'See every day you coded at a glance, like on GitHub.' },
+          { icon: <Bookmark size={18} />, title: 'Bookmarks', body: 'Mark lines with Ctrl+Alt+K and jump between them.' },
+          { icon: <Rocket size={18} />, title: 'Just 5 minutes', body: 'Can\'t get started? Commit to five minutes. You\'ll probably keep going.' },
+          { icon: <Gauge size={18} />, title: 'Typing speed', body: 'See your words per minute today and your best ever.' },
           { icon: <ListTodo size={18} />, title: 'Every TODO in one list', body: 'The TODOs tab collects them from all files. Click to jump.' },
         ].map((item) => (
           <div key={item.title} className="flex gap-3">

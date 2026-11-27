@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Coffee, Pause, Play, Square, Timer } from 'lucide-react'
+import { Coffee, Headphones, Pause, Play, Rocket, Square, Timer } from 'lucide-react'
 import { focusStore } from '../lib/focus'
 import { progressStore } from '../lib/progress'
-import { settingsStore } from '../lib/settings'
+import { settingsStore, type Settings } from '../lib/settings'
+import { ambient } from '../lib/ambient'
+
+const AMBIENT: [Settings['ambient'], string][] = [
+  ['off', 'Off'],
+  ['rain', 'Rain'],
+  ['brown', 'Brown'],
+  ['white', 'White'],
+]
 
 export function FocusButton() {
   const focus = useSyncExternalStore(focusStore.subscribe, focusStore.get)
@@ -64,6 +72,11 @@ export function FocusButton() {
               </button>
             )}
           </div>
+          {focus.phase === 'idle' && (
+            <button type="button" data-testid="focus-five" onClick={() => focusStore.start(5)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-fg/20 px-2 py-1 text-[11px] text-muted hover:border-accent hover:text-fg">
+              <Rocket size={12} /> Not feeling it? Just 5 minutes
+            </button>
+          )}
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className="text-muted">Length</span>
             <div className="flex rounded-lg bg-fg/[0.06] p-0.5">
@@ -82,6 +95,31 @@ export function FocusButton() {
             <span className="text-muted">Chime when time is up</span>
             <input type="checkbox" checked={settings.focusSound} onChange={(event) => settingsStore.update({ focusSound: event.target.checked })} className="accent-accent" />
           </label>
+          <div className="mt-3 border-t border-fg/10 pt-2" data-testid="ambient">
+            <p className="mb-1.5 flex items-center gap-1 text-muted"><Headphones size={12} /> Focus sound</p>
+            <div className="grid grid-cols-4 gap-1">
+              {AMBIENT.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    settingsStore.update({ ambient: id })
+                    if (id !== 'off' && focus.phase !== 'focus') ambient.preview()
+                  }}
+                  className={`rounded-md py-1 text-[11px] ${settings.ambient === id ? 'bg-accent text-white' : 'bg-fg/[0.06] hover:bg-fg/10'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {settings.ambient !== 'off' && (
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+                Volume
+                <input type="range" min={0.05} max={1} step={0.05} value={settings.ambientVolume} onChange={(event) => settingsStore.update({ ambientVolume: Number(event.target.value) })} className="flex-1 accent-accent" aria-label="Focus sound volume" />
+              </label>
+            )}
+            <p className="mt-1 text-[10px] text-muted">Plays while a focus session runs. Made in your browser, so it works offline.</p>
+          </div>
           <p className="mt-3 border-t border-fg/10 pt-2 text-[11px] text-muted">
             Today: <b className="text-fg">{progress.focusToday}</b> session{progress.focusToday === 1 ? '' : 's'} · All time: <b className="text-fg">{progress.focusTotal}</b>
           </p>

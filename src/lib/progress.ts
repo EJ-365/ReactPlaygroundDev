@@ -1,9 +1,10 @@
+import { todaysChallenge } from './challenges'
 import { activityStore, dayKey } from './activity'
 import { settingsStore } from './settings'
 import { statusStore } from './statusStore'
 import { toastStore } from './toast'
 
-type Saved = { xp: number; unlocked: string[]; goalDays: string[]; focus: Record<string, number>; fixes: number; welcomed: string }
+type Saved = { xp: number; unlocked: string[]; goalDays: string[]; focus: Record<string, number>; fixes: number; welcomed: string; challenges: string[] }
 type Stats = Saved & { streak: number; todayMs: number; hour: number; level: number }
 
 const KEY = 'react-playground.progress'
@@ -23,6 +24,8 @@ export const ACHIEVEMENTS: { id: string; title: string; detail: string; test: (s
   { id: 'marathon', title: 'Marathon', detail: 'Type for 60 minutes in one day', test: (s) => s.todayMs >= 3_600_000 },
   { id: 'owl', title: 'Night Owl', detail: 'Code between midnight and 4 AM', test: (s) => s.xp > 0 && s.hour < 4 },
   { id: 'bird', title: 'Early Bird', detail: 'Code between 5 and 8 AM', test: (s) => s.xp > 0 && s.hour >= 5 && s.hour < 8 },
+  { id: 'challenger', title: 'Challenger', detail: 'Finish a daily challenge', test: (s) => s.challenges.length >= 1 },
+  { id: 'grinder', title: 'Daily Grinder', detail: 'Finish 7 daily challenges', test: (s) => s.challenges.length >= 7 },
   { id: 'lv5', title: 'Rising Star', detail: 'Reach level 5', test: (s) => s.level >= 5 },
   { id: 'lv10', title: 'Legend', detail: 'Reach level 10', test: (s) => s.level >= 10 },
 ]
@@ -52,12 +55,13 @@ function load(): Saved {
         focus: raw.focus && typeof raw.focus === 'object' ? raw.focus : {},
         fixes: Math.max(0, Number(raw.fixes) || 0),
         welcomed: typeof raw.welcomed === 'string' ? raw.welcomed : '',
+        challenges: Array.isArray(raw.challenges) ? raw.challenges.filter((id) => typeof id === 'string').slice(-400) : [],
       }
     }
   } catch {
     /* ignore corrupt data */
   }
-  return { xp: 0, unlocked: [], goalDays: [], focus: {}, fixes: 0, welcomed: '' }
+  return { xp: 0, unlocked: [], goalDays: [], focus: {}, fixes: 0, welcomed: '', challenges: [] }
 }
 
 let data = load()
@@ -82,6 +86,8 @@ function summarize() {
     goalMinutes: settingsStore.get().dailyGoal,
     goalProgress: Math.min(1, todayMs / goalMs),
     goalDone: data.goalDays.includes(dayKey()),
+    challengeDone: data.challenges.includes(dayKey()),
+    challengeCount: data.challenges.length,
   }
 }
 
@@ -121,6 +127,7 @@ function refresh() {
     snapshot.unlocked !== before.unlocked ||
     snapshot.focusToday !== before.focusToday ||
     snapshot.goalDone !== before.goalDone ||
+    snapshot.challengeDone !== before.challengeDone ||
     snapshot.goalMinutes !== before.goalMinutes ||
     Math.round(snapshot.goalProgress * 100) !== Math.round(before.goalProgress * 100)
   ) {
@@ -152,6 +159,14 @@ export const progressStore = {
     data.xp += minutes * 2
     refresh()
   },
+  completeChallenge() {
+    const key = dayKey()
+    if (data.challenges.includes(key)) return
+    data.challenges = [...data.challenges, key]
+    data.xp += 75
+    toastStore.push({ tone: 'xp', title: 'Challenge complete! +75 XP', body: 'A new challenge is waiting tomorrow.' })
+    refresh()
+  },
   welcome() {
     const today = dayKey()
     if (data.welcomed === today) return
@@ -165,7 +180,7 @@ export const progressStore = {
       {
         tone: 'info',
         title: activity.streak > 0 ? `Welcome back! ${activity.streak}-day streak` : 'Welcome back!',
-        body: `Level ${snapshot.level} ${snapshot.title}. Code ${goal} minutes today to reach your goal, or start a focus session from the status bar.`,
+        body: `Level ${snapshot.level} ${snapshot.title}. Code ${goal} minutes today to reach your goal, or start a focus session from the status bar. Today's challenge: ${todaysChallenge().title}.`,
       },
       6500,
     )

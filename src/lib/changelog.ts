@@ -5,9 +5,33 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '1.6.0'
+export const APP_VERSION = '1.8.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '1.8.0',
+    date: '2026-11-27',
+    title: 'Bookmarks, a 5-minute start and typing speed',
+    items: [
+      'Bookmarks: Ctrl+Alt+K marks a line, Ctrl+Alt+L / Ctrl+Alt+J jump between them. They move with your edits, stay after a reload, and are listed in the TODOs tab',
+      '"Just 5 minutes" in the Focus menu: a short session for days you don\'t feel like starting, with a 1-minute break',
+      'The daily challenge has a Focus button that starts a session for it',
+      'Typing speed (WPM) for today and your best, in the streak card',
+      'Session recap: the message at the end of a focus session tells you how many edits you made',
+    ],
+  },
+  {
+    version: '1.7.0',
+    date: '2026-11-27',
+    title: 'Daily challenges, focus sounds and a 12-week heatmap',
+    items: [
+      'Daily coding challenge: a new small project every day (28 in rotation, Easy to Hard). Mark it done for +75 XP',
+      'Focus sounds: rain, brown noise or white noise while a focus session runs. Made in your browser, so it works offline, with a volume slider in the Focus menu',
+      'A 12-week activity heatmap in the streak card shows every day you coded',
+      '2 new achievements: Challenger and Daily Grinder (18 in total)',
+      'The welcome-back message now tells you today\'s challenge',
+    ],
+  },
   {
     version: '1.6.0',
     date: '2026-11-25',

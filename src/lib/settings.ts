@@ -40,6 +40,8 @@ export type Settings = {
   focusMinutes: 15 | 25 | 50
   focusZen: boolean
   focusSound: boolean
+  ambient: 'off' | 'rain' | 'brown' | 'white'
+  ambientVolume: number
   formatOnSave: boolean
   formatOnPause: boolean
   formatSemicolons: boolean
@@ -86,6 +88,8 @@ export const DEFAULT_SETTINGS: Settings = {
   focusMinutes: 25,
   focusZen: false,
   focusSound: true,
+  ambient: 'off',
+  ambientVolume: 0.4,
   errorDelay: 900,
   formatOnSave: true,
   formatOnPause: true,
@@ -124,6 +128,8 @@ function clamp(settings: Partial<Settings> | null | undefined): Settings {
   if (![15, 25, 50].includes(next.focusMinutes)) next.focusMinutes = 25
   next.focusZen = next.focusZen === true
   next.focusSound = next.focusSound !== false
+  if (!['off', 'rain', 'brown', 'white'].includes(next.ambient)) next.ambient = 'off'
+  next.ambientVolume = Math.min(1, Math.max(0.05, Number(next.ambientVolume) || 0.4))
   next.userWords = Array.isArray(next.userWords)
     ? [...new Set(next.userWords.filter((word): word is string => typeof word === 'string' && /^[A-Za-z']{1,40}$/.test(word)).map((word) => word.toLowerCase()))].slice(0, 1000)
     : []

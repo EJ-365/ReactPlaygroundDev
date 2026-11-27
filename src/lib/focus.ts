@@ -1,12 +1,13 @@
+import { activityStore } from './activity'
 import { progressStore } from './progress'
 import { settingsStore } from './settings'
 import { toastStore } from './toast'
 
 type Phase = 'idle' | 'focus' | 'break'
-type Saved = { phase: Phase; endsAt: number; left: number; paused: boolean; minutes: number }
+type Saved = { phase: Phase; endsAt: number; left: number; paused: boolean; minutes: number; startKeys?: number }
 
 const KEY = 'react-playground.focus'
-const BREAKS: Record<number, number> = { 15: 3, 25: 5, 50: 10 }
+const BREAKS: Record<number, number> = { 5: 1, 15: 3, 25: 5, 50: 10 }
 
 function load(): Saved {
   try {
@@ -98,7 +99,10 @@ function tick() {
   if (state.phase === 'focus') {
     progressStore.focusDone(state.minutes)
     const rest = BREAKS[state.minutes] ?? 5
-    notify('Focus session complete!', `${state.minutes} minutes done, +${state.minutes * 2} XP. Take a ${rest}-minute break.`)
+    const edits = Math.max(0, activityStore.get().today.keys - (state.startKeys ?? 0))
+    const recap = edits ? ` You made ${edits.toLocaleString()} edit${edits === 1 ? '' : 's'}.` : ''
+    if (state.minutes === 5) notify('Focus: 5 minutes done!', `Starting was the hardest part, and you did it.${recap} +10 XP. Keep the momentum with a full session after a 1-minute break.`)
+    else notify('Focus session complete!', `${state.minutes} minutes done.${recap} +${state.minutes * 2} XP. Take a ${rest}-minute break.`)
     setZen(false)
     state = { ...state, phase: 'break', endsAt: Date.now() + rest * 60_000, paused: false }
   } else {
@@ -131,12 +135,12 @@ export const focusStore = {
     listeners.add(listener)
     return () => listeners.delete(listener)
   },
-  start() {
-    const minutes = settingsStore.get().focusMinutes
-    state = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, left: 0, paused: false, minutes }
+  start(length?: number) {
+    const minutes = length ?? settingsStore.get().focusMinutes
+    state = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, left: 0, paused: false, minutes, startKeys: activityStore.get().today.keys }
     if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {})
     setZen(true)
-    toastStore.push({ tone: 'focus', title: `Focus for ${minutes} minutes`, body: 'Notifications and the tab title will tell you when time is up.' })
+    toastStore.push({ tone: 'focus', title: `Focus for ${minutes} minutes`, body: minutes === 5 ? 'Just 5 minutes. You can stop after that, but you probably won\'t want to.' : 'Notifications and the tab title will tell you when time is up.' })
     persist()
     startTimer()
     emit()

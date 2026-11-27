@@ -8,6 +8,7 @@ import { monacoUri, pathFromMonaco, setupMonaco, syncCrossLanguageLibs } from '.
 import { editorOptions, monacoThemeId, settingsStore, suggestOptions } from '../lib/settings'
 import { statusStore } from '../lib/statusStore'
 import { activityStore } from '../lib/activity'
+import { bookmarkStore } from '../lib/bookmarks'
 import { progressStore } from '../lib/progress'
 import { attachPowerMode } from '../lib/powerMode'
 import { attachSpellcheck } from '../lib/spellcheck'
@@ -120,7 +121,8 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       const stopSpelling = attachSpellcheck(monaco, editor, (model) => pathFromMonaco(model.uri))
       const activity = editor.onDidChangeModelContent((event) => {
         if (!event.isFlush && editor.hasTextFocus()) {
-          activityStore.record(event.changes.length)
+          const typed = event.changes.reduce((sum, change) => sum + (change.rangeLength === 0 && change.text.length <= 2 && !change.text.includes('\n') ? change.text.length : 0), 0)
+          activityStore.record(event.changes.length, typed)
           progressStore.edit(event.changes.length)
         }
       })
@@ -312,6 +314,66 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       editor.addCommand(chord(monaco.KeyCode.KeyH), command('header'))
       editor.addCommand(chord(monaco.KeyCode.KeyW), command('workspace'))
       editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF, () => void handle.current.format())
+
+      const marks = editor.createDecorationsCollection()
+      const markSpec = (line: number): EditorApi.IModelDeltaDecoration => ({
+        range: new monaco.Range(line, 1, line, 1),
+        options: { isWholeLine: true, className: 'bookmark-line', linesDecorationsClassName: 'bookmark-glyph', stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges, overviewRuler: { color: '#3b82f6', position: monaco.editor.OverviewRulerLane.Left }, hoverMessage: { value: 'Bookmark (Ctrl+Alt+K to remove)' } },
+      })
+      const markPath = () => {
+        const model = editor.getModel()
+        return model ? pathFromMonaco(model.uri) : ''
+      }
+      const showMarks = () => {
+        const model = editor.getModel()
+        if (!model) return marks.clear()
+        marks.set(bookmarkStore.lines(markPath()).filter((line) => line <= model.getLineCount()).map(markSpec))
+      }
+      const saveMarks = () => {
+        const path = markPath()
+        if (path) bookmarkStore.set(path, marks.getRanges().map((range) => range.startLineNumber))
+      }
+      let markTimer = 0
+      const markEdits = editor.onDidChangeModelContent((event) => {
+        window.clearTimeout(markTimer)
+        const model = editor.getModel()
+        if (!model || !bookmarkStore.lines(markPath()).length) return
+        const before = model.getValueLength() + event.changes.reduce((sum, change) => sum + change.rangeLength - change.text.length, 0)
+        const replacedAll = event.isFlush || event.changes.some((change) => change.rangeOffset === 0 && change.rangeLength >= before)
+        if (replacedAll) showMarks()
+        else markTimer = window.setTimeout(saveMarks, 300)
+      })
+      const markModel = editor.onDidChangeModel(showMarks)
+      showMarks()
+      const jumpMark = (step: 1 | -1) => {
+        const lines = marks.getRanges().map((range) => range.startLineNumber).sort((a, b) => a - b)
+        if (!lines.length) return
+        const here = editor.getPosition()?.lineNumber ?? 1
+        const target = step === 1 ? lines.find((line) => line > here) ?? lines[0] : [...lines].reverse().find((line) => line < here) ?? lines[lines.length - 1]
+        editor.setPosition({ lineNumber: target, column: 1 })
+        editor.revealLineInCenter(target)
+      }
+      editor.addAction({
+        id: 'playground.bookmarkToggle',
+        label: 'Bookmarks: Toggle Bookmark',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyK],
+        contextMenuGroupId: '9_bookmarks',
+        run: () => {
+          const line = editor.getPosition()?.lineNumber
+          if (!line) return
+          const lines = marks.getRanges().map((range) => range.startLineNumber)
+          const next = lines.includes(line) ? lines.filter((item) => item !== line) : [...lines, line]
+          marks.set(next.map(markSpec))
+          saveMarks()
+        },
+      })
+      editor.addAction({ id: 'playground.bookmarkNext', label: 'Bookmarks: Jump to Next', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyL], run: () => jumpMark(1) })
+      editor.addAction({ id: 'playground.bookmarkPrev', label: 'Bookmarks: Jump to Previous', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyJ], run: () => jumpMark(-1) })
+      editor.onDidDispose(() => {
+        markEdits.dispose()
+        markModel.dispose()
+        window.clearTimeout(markTimer)
+      })
       editor.addAction({
         id: 'playground.formatPrettier',
         label: 'Format Document (Prettier)',

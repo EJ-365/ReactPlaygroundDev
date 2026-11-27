@@ -454,3 +454,16 @@ body {
 .badge-got { background: linear-gradient(135deg, #f59e0b, #ef4444); box-shadow: 0 2px 10px rgba(239, 68, 68, 0.25); }
 .focus-live { background: rgb(0 0 0 / 0.14); }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .xp-bar { transition: none; } }
+
+.monaco-editor .bookmark-line { background: rgb(59 130 246 / 0.07); }
+.monaco-editor .bookmark-glyph { position: relative; }
+.monaco-editor .bookmark-glyph::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 15%;
+  width: 7px;
+  height: 70%;
+  background: #3b82f6;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}

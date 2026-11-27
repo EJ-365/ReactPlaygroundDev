@@ -103,8 +103,14 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 - **TODOs tab** in the bottom panel lists every TODO-style comment in the project; click to jump.
 - **Focus timer** (status bar or `Ctrl+K F`): 15/25/50 minute sessions with automatic breaks, a chime,
   a desktop notification and the time in the tab title. Optional Zen Mode while focusing.
-- **Levels, XP, daily goal and 16 achievements:** click the streak in the status bar. Stored only in
+- **Levels, XP, daily goal and 18 achievements:** click the streak in the status bar. Stored only in
   your browser.
+- **Daily challenge:** a small project idea every day in the streak card; mark it done for +75 XP.
+- **12-week heatmap** of the days you coded, in the streak card.
+- **Focus sounds:** rain, brown noise or white noise while a focus session runs (generated offline).
+- **Just 5 minutes:** a short starter session in the Focus menu for days you don't feel like coding.
+- **Typing speed (WPM)** and a session recap (edits made) at the end of each focus session.
+- **Bookmarks:** `Ctrl+Alt+K` toggles, `Ctrl+Alt+L` / `Ctrl+Alt+J` jump; listed in the TODOs tab.
 - Multi-cursor, move/copy line, sticky scroll, bracket-pair colors, minimap, find and replace,
   go to line, go to symbol, and the error markers on the scrollbar.
 

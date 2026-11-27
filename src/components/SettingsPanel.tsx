@@ -11,7 +11,7 @@ type SettingRow = {
   label: string
   description: string
   keywords: string
-  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'delay' | 'suggest' | 'toggle' | 'words' | 'goal' | 'focusLength'
+  control: 'theme' | 'font' | 'size' | 'panelSize' | 'tabs' | 'wrap' | 'lines' | 'cursor' | 'whitespace' | 'brackets' | 'width' | 'delay' | 'suggest' | 'toggle' | 'words' | 'goal' | 'focusLength' | 'ambient'
 }
 
 const ROWS: SettingRow[] = [
@@ -43,6 +43,7 @@ const ROWS: SettingRow[] = [
   { id: 'powerMode', group: 'Editor', label: 'Power Mode', description: 'Colorful sparks fly from the cursor as you type, and a combo counter counts fast streaks. Off by default; skipped when your system asks for reduced motion.', keywords: 'power mode particles sparks combo fun typing effect animation', control: 'toggle' },
   { id: 'dailyGoal', group: 'Focus', label: 'Daily Coding Goal', description: 'Minutes of typing to aim for each day. Reaching it earns 100 XP, marks the day, and keeps your streak card glowing.', keywords: 'goal daily minutes habit streak xp level procrastination motivation', control: 'goal' },
   { id: 'focusMinutes', group: 'Focus', label: 'Focus Session Length', description: 'Length of a focus session started from the status bar timer or Ctrl+K F. A short break (3, 5 or 10 minutes) starts automatically afterwards.', keywords: 'focus pomodoro timer session break length minutes procrastination', control: 'focusLength' },
+  { id: 'ambient', group: 'Focus', label: 'Focus Sound', description: 'Background sound that plays while a focus session runs: soft rain, brown noise or white noise. It is generated in your browser, so it works offline. Set the volume in the Focus menu in the status bar.', keywords: 'focus sound ambient noise rain brown white music background concentrate procrastination', control: 'ambient' },
   { id: 'focusZen', group: 'Focus', label: 'Zen Mode While Focusing', description: 'Hide the sidebar, panels and status bar while a focus session runs, and bring them back when it ends. The time left stays visible.', keywords: 'focus zen distraction free pomodoro hide', control: 'toggle' },
   { id: 'focusSound', group: 'Focus', label: 'Focus Chime', description: 'Play a short chime when a focus session or break ends. A desktop notification is also shown if you allowed notifications.', keywords: 'focus sound chime bell notification pomodoro audio', control: 'toggle' },
   { id: 'inlayHints', group: 'Editor', label: 'Inlay Hints', description: 'Show function return types inline in .ts and .tsx files, such as : Element after a component. Never shown in .js or .jsx files, and parameter names are never shown.', keywords: 'inlay hints return type typescript', control: 'toggle' },
@@ -245,6 +246,16 @@ function Control({ row, settings, onChange }: { row: SettingRow; settings: Setti
         <option value={15}>15 minutes</option>
         <option value={25}>25 minutes (Pomodoro)</option>
         <option value={50}>50 minutes (deep work)</option>
+      </select>
+    )
+  }
+  if (row.control === 'ambient') {
+    return (
+      <select className={selectClass} value={settings.ambient} onChange={(event) => onChange({ ambient: event.target.value as typeof settings.ambient })}>
+        <option value="off">Off</option>
+        <option value="rain">Rain</option>
+        <option value="brown">Brown noise</option>
+        <option value="white">White noise</option>
       </select>
     )
   }

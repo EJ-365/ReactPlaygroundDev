@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Award, Check, CircleDot, CircleX, Flame, Lock, Minus, Plus, SpellCheck, Target, TriangleAlert } from 'lucide-react'
+import { Award, Check, Swords, Timer, CircleDot, CircleX, Flame, Lock, Minus, Plus, SpellCheck, Target, TriangleAlert } from 'lucide-react'
 import { activityStore, formatDuration } from '../lib/activity'
 import { ACHIEVEMENTS, progressStore } from '../lib/progress'
 import { FocusButton } from './FocusButton'
+import { todaysChallenge } from '../lib/challenges'
+import { focusStore } from '../lib/focus'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import { spellStore } from '../lib/spellcheck'
 import { statusStore } from '../lib/statusStore'
@@ -121,9 +123,10 @@ function StreakButton() {
               <p className="text-[11px] text-muted">{lit ? 'You coded today. See you tomorrow!' : 'Type a little today to keep it going.'}</p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-3 grid grid-cols-2 gap-2 text-center" data-testid="stats">
             <Stat label="Today" value={formatDuration(stats.today.ms)} />
             <Stat label="Edits today" value={stats.today.keys.toLocaleString()} />
+            <Stat label="Typing speed" value={stats.wpm ? `${stats.wpm} WPM` : '—'} hint={stats.bestWpm ? `Best: ${stats.bestWpm} WPM` : 'Type for a minute to measure'} />
             <Stat label="Best streak" value={`${stats.best} d`} />
           </div>
           <div className="mt-3 flex h-14 items-end gap-1.5" aria-label="Time coded in the last 7 days">
@@ -134,6 +137,21 @@ function StreakButton() {
               </div>
             ))}
           </div>
+          <div className="mt-3" data-testid="heatmap">
+            <div className="mb-1 flex items-baseline justify-between text-[10px] text-muted">
+              <span>Last 12 weeks</span>
+              <span>{stats.active} active day{stats.active === 1 ? '' : 's'}</span>
+            </div>
+            <div className="grid grid-flow-col grid-rows-7 gap-[3px]" aria-label="Time coded in the last 12 weeks">
+              {stats.heat.map((day) => (
+                <span key={day.key} title={`${day.key}: ${formatDuration(day.ms)}`} className={`heat-cell aspect-square rounded-[2px] ${heatTone(day.ms)}`} />
+              ))}
+            </div>
+            <div className="mt-1 flex items-center justify-end gap-[3px] text-[9px] text-muted">
+              Less {[0, 1, 600_000, 1_800_000, 3_600_000].map((ms) => <span key={ms} className={`h-2 w-2 rounded-[2px] ${heatTone(ms)}`} />)} More
+            </div>
+          </div>
+          <Challenge done={progress.challengeDone} count={progress.challengeCount} />
           <div className="mt-4 border-t border-fg/10 pt-3" data-testid="level">
             <div className="flex items-baseline justify-between">
               <p className="font-semibold">Level {progress.level} · {progress.title}</p>
@@ -142,7 +160,7 @@ function StreakButton() {
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-fg/10">
               <div className="xp-bar h-full rounded-full" style={{ width: `${Math.round(((progress.xp - progress.floor) / (progress.next - progress.floor)) * 100)}%` }} />
             </div>
-            <p className="mt-1 text-[10px] text-muted">Earn XP by typing, fixing build errors (+10), finishing focus sessions and reaching your daily goal (+100).</p>
+            <p className="mt-1 text-[10px] text-muted">Earn XP by typing, fixing build errors (+10), finishing focus sessions, daily challenges (+75) and reaching your daily goal (+100).</p>
           </div>
           <div className="mt-3 flex items-center gap-3" data-testid="goal">
             <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${progress.goalDone ? 'bg-emerald-500 text-white' : 'bg-fg/10'}`} style={progress.goalDone ? undefined : { background: `conic-gradient(rgb(var(--c-accent)) ${progress.goalProgress * 360}deg, rgb(var(--c-fg) / 0.1) 0)` }}>
@@ -174,11 +192,50 @@ function StreakButton() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-lg bg-fg/[0.05] px-1 py-1.5">
+    <div className="rounded-lg bg-fg/[0.05] px-1 py-1.5" title={hint}>
       <p className="font-semibold">{value}</p>
       <p className="text-[10px] text-muted">{label}</p>
+    </div>
+  )
+}
+
+function heatTone(ms: number) {
+  if (ms <= 0) return 'bg-fg/[0.07]'
+  if (ms < 600_000) return 'bg-emerald-500/35'
+  if (ms < 1_800_000) return 'bg-emerald-500/60'
+  if (ms < 3_600_000) return 'bg-emerald-500/80'
+  return 'bg-emerald-400'
+}
+
+function Challenge({ done, count }: { done: boolean; count: number }) {
+  const challenge = todaysChallenge()
+  const tone = challenge.level === 'Easy' ? 'bg-emerald-500/20 text-emerald-400' : challenge.level === 'Medium' ? 'bg-amber-500/20 text-amber-400' : 'bg-rose-500/20 text-rose-400'
+  return (
+    <div className={`challenge-card mt-3 rounded-lg border p-2.5 ${done ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-fg/10 bg-fg/[0.04]'}`} data-testid="challenge">
+      <div className="flex items-center gap-1.5">
+        <Swords size={13} className="text-accent" />
+        <p className="flex-1 font-semibold">Daily challenge</p>
+        <span className={`rounded px-1.5 py-px text-[9px] font-semibold ${tone}`}>{challenge.level}</span>
+      </div>
+      <p className="mt-1.5 font-medium">{challenge.title}</p>
+      <p className="mt-0.5 text-[11px] text-muted">{challenge.detail}</p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="text-[10px] text-muted">{count} done so far</span>
+        {done ? (
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400"><Check size={12} /> Done for today</span>
+        ) : (
+          <span className="flex gap-1.5">
+          <button type="button" data-testid="challenge-focus" title="Start a focus session for this challenge" onClick={() => focusStore.get().phase === 'idle' && focusStore.start()} className="flex items-center gap-1 rounded-md bg-fg/10 px-2 py-1 text-[11px] hover:bg-fg/15">
+            <Timer size={11} /> Focus
+          </button>
+          <button type="button" onClick={() => progressStore.completeChallenge()} className="rounded-md bg-accent px-2 py-1 text-[11px] font-semibold text-white hover:brightness-110">
+            I did it · +75 XP
+          </button>
+          </span>
+        )}
+      </div>
     </div>
   )
 }
