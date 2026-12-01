@@ -22,6 +22,11 @@ import { ConsolePanel } from './ConsolePanel'
 import { ImageView } from './ImageView'
 import { CommandPalette, DeleteFolderDialog, RenameDialog, ResetDialog, type PaletteCommand } from './Overlays'
 import { OutlineView } from './OutlineView'
+import { HistoryDiff, HistoryView, type DiffLabels } from './HistoryView'
+import { ScmView, useChanges } from './ScmView'
+import { scmStore, type Change, type Commit } from '../lib/scm'
+import { progressStore } from '../lib/progress'
+import { historyStore, type Snapshot } from '../lib/history'
 import { PreviewPane } from './PreviewPane'
 import { SearchView } from './SearchView'
 import { Sidebar } from './Sidebar'
@@ -53,6 +58,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
   const [zen, setZen] = useState(false)
   const [svgPreview, setSvgPreview] = useState(true)
   const [paletteQuery, setPaletteQuery] = useState('')
+  const [compare, setCompare] = useState<null | { path: string; snap: Snapshot; labels?: DiffLabels; action?: () => void }>(null)
   const lastEscape = useRef(0)
   const viewRef = useRef(view)
   const zenRef = useRef(zen)
@@ -208,10 +214,10 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         }, 1400)
         return
       }
-      if (event.shiftKey && !event.altKey && (key === 'f' || key === 'e' || key === 'u')) {
+      if (event.shiftKey && !event.altKey && (key === 'f' || key === 'e' || key === 'u' || key === 'g')) {
         event.preventDefault()
         event.stopPropagation()
-        const next: SideView = key === 'f' ? 'search' : key === 'e' ? 'explorer' : 'outline'
+        const next: SideView = key === 'f' ? 'search' : key === 'e' ? 'explorer' : key === 'g' ? 'scm' : 'outline'
         if (next === 'search') setSearchFocus((value) => value + 1)
         setView(next)
         api.setSidebarOpen(true)
@@ -313,6 +319,64 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         ? { kind: 'folder' as const, parent: project.dialog.parent ?? parentFolders(project.active).pop() ?? '' }
         : null
 
+  const changes = useChanges(project.workspace, project.getFiles, project.paths)
+  const gitStatus = useMemo(() => Object.fromEntries(changes.filter((change) => change.status !== 'D').map((change) => [change.path, change.status])), [changes])
+  const short = (commit: Commit) => commit.id.slice(0, 7)
+  const discard = (list: Change[], ask = true) => {
+    const head = scmStore.headFiles(project.workspace)
+    if (!head || !list.length) return
+    const label = list.length === 1 ? list[0].path : `${list.length} files`
+    if (ask && !window.confirm(`Discard changes in ${label}? They go back to the last commit. Your current text stays in the Timeline, so you can still get it back.`)) return
+    for (const change of list) {
+      if (change.status === 'A') project.deleteFile(change.path)
+      else void project.restoreVersion(change.path, head[change.path])
+    }
+    statusStore.flash(`Discarded changes in ${label}`)
+  }
+  const commitAll = (message: string) => {
+    const commit = scmStore.commit(project.workspace, project.getFiles(), message)
+    if (!commit) return null
+    project.save()
+    progressStore.committed()
+    statusStore.flash(`Committed ${short(commit)}: ${commit.message.split('\n')[0]}`)
+    return commit
+  }
+  const undoCommit = () => {
+    const undone = scmStore.undo(project.workspace)
+    if (!undone) return null
+    window.dispatchEvent(new CustomEvent('pg:scm-undo', { detail: undone.message }))
+    statusStore.flash(`Undid commit ${short(undone)}. Your files are unchanged`)
+    return undone
+  }
+  const diffChange = (change: Change) => {
+    const head = scmStore.head(project.workspace)
+    if (!head) return
+    setCompare({
+      path: change.path,
+      snap: { at: head.at, text: head.files[change.path] ?? '', reason: `Last commit ${short(head)}` },
+      labels: { left: `last commit ${short(head)} (read-only)`, right: change.status === 'D' ? 'file is deleted' : 'your code now', restore: 'Discard changes' },
+      action: () => discard([change]),
+    })
+  }
+  const diffCommit = (commit: Commit, path: string) =>
+    setCompare({
+      path,
+      snap: { at: commit.at, text: commit.files[path] ?? '', reason: `${short(commit)} ${commit.message.split('\n')[0]}` },
+      labels: { left: `commit ${short(commit)} (read-only)` },
+      action: commit.files[path] == null ? undefined : () => void project.restoreVersion(path, commit.files[path]),
+    })
+  const diffRef = useRef(diffChange)
+  diffRef.current = diffChange
+  useEffect(() => {
+    const onDiff = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      const change = scmStore.changes(workspaceStore.get(), project.getFiles()).find((item) => item.path === path)
+      if (change) diffRef.current(change)
+    }
+    window.addEventListener('pg:scm-diff', onDiff)
+    return () => window.removeEventListener('pg:scm-diff', onDiff)
+  }, [project.getFiles])
+
   const showView = (next: SideView) => {
     if (next === 'search') setSearchFocus((value) => value + 1)
     if (project.sidebarOpen && viewRef.current === next && next !== 'search') project.setSidebarOpen(false)
@@ -356,6 +420,8 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
     const formatted = settingsStore.get().formatOnSave
     if (formatted) await project.format()
     project.save()
+    const text = project.getFiles()[project.active]
+    if (text != null) void historyStore.record(project.workspace, project.active, text, 'Saved')
     statusStore.flash(formatted ? 'Formatted and saved' : 'Saved')
   }
 
@@ -491,6 +557,11 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
     ...WORKSPACE_IDS.filter((id) => id !== project.workspace).map((id) => ({ id: `workspace-${id}`, label: `Workspace: Switch to ${WORKSPACES[id].label}`, hint: 'Ctrl+K W', run: () => switchWorkspace(id) })),
     { id: 'terminal', label: 'View: Toggle Terminal', hint: 'Ctrl+`', run: () => { project.setConsoleTab('terminal'); project.setConsoleOpen(true); project.setMobilePane('console') } },
     { id: 'output', label: 'View: Show Output', run: () => { project.setConsoleTab('output'); project.setConsoleOpen(true); project.setMobilePane('console') } },
+    { id: 'timeline', label: 'View: Show Timeline (Local History)', run: () => showView('history') },
+    { id: 'scm', label: 'View: Show Source Control', hint: 'Ctrl+Shift+G', run: () => showView('scm') },
+    { id: 'git-commit', label: 'Git: Commit All', run: () => (changes.length ? showView('scm') : statusStore.flash('Nothing to commit')) },
+    { id: 'git-undo', label: 'Git: Undo Last Commit', run: () => void undoCommit() },
+    { id: 'git-discard', label: 'Git: Discard All Changes', run: () => discard(changes) },
     { id: 'todos', label: 'View: Show TODOs', run: () => { project.setConsoleTab('todos'); project.setConsoleOpen(true); project.setMobilePane('console') } },
     { id: 'focus-start', label: 'Focus: Start / Pause Focus Session', hint: 'Ctrl+K F', run: () => focusStore.toggle() },
     { id: 'focus-stop', label: 'Focus: Stop Focus Session', run: () => focusStore.stop() },
@@ -649,7 +720,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
       )}
       <div className="relative flex min-h-0 flex-1">
         {desktop && !zen && (
-          <ActivityBar view={view} open={project.sidebarOpen} onView={showView} onThemes={() => setPanel('themes')} onSettings={() => setPanel('settings')} />
+          <ActivityBar view={view} open={project.sidebarOpen} onView={showView} onThemes={() => setPanel('themes')} onSettings={() => setPanel('settings')} changes={changes.length} />
         )}
         <aside
           data-tour="sidebar"
@@ -663,8 +734,32 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
             <SearchView getFiles={project.getFiles} onReveal={project.goTo} onReplace={project.replaceFile} focusKey={searchFocus} />
           ) : view === 'outline' ? (
             <OutlineView active={project.active} getFiles={project.getFiles} onReveal={project.goTo} />
+          ) : view === 'scm' ? (
+            <ScmView
+              workspace={project.workspace}
+              paths={project.paths}
+              getFiles={project.getFiles}
+              onDiff={diffChange}
+              onCommitDiff={diffCommit}
+              onOpen={project.openTab}
+              onDiscard={(list) => discard(list)}
+              onCommit={(message) => void commitAll(message)}
+              onUndo={() => void undoCommit()}
+            />
+          ) : view === 'history' ? (
+            <HistoryView
+              workspace={project.workspace}
+              active={project.active}
+              getFiles={project.getFiles}
+              onCompare={(path, snap) => setCompare({ path, snap })}
+              onRestore={(path, text) => {
+                statusStore.flash(project.getFiles()[path] == null ? `${path} restored` : 'Version restored. Ctrl+Z undoes it')
+                void project.restoreVersion(path, text)
+              }}
+            />
           ) : (
           <Sidebar
+            gitStatus={gitStatus}
             root={project.name ?? WORKSPACES[project.workspace].root}
             paths={project.paths}
             folders={project.folders}
@@ -810,6 +905,15 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
                 },
                 run: project.run,
                 close: () => project.setConsoleOpen(false),
+                git: {
+                  ready: () => scmStore.ready(project.workspace),
+                  changes: () => scmStore.changes(project.workspace, project.getFiles()),
+                  log: () => scmStore.log(project.workspace),
+                  head: () => scmStore.headFiles(project.workspace),
+                  commit: commitAll,
+                  discard: (paths) => discard(scmStore.changes(project.workspace, project.getFiles()).filter((change) => paths.includes(change.path)), false),
+                  undo: undoCommit,
+                },
               }}
               onReveal={(problem) => {
                 project.revealProblem(problem)
@@ -853,6 +957,25 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         </nav>
       )}
       {panel === 'themes' && <ThemePicker onClose={() => setPanel(null)} />}
+      {compare && (
+        <HistoryDiff
+          path={compare.path}
+          snap={compare.snap}
+          current={project.getFiles()[compare.path]}
+          labels={compare.labels}
+          onClose={() => setCompare(null)}
+          onRestore={() => {
+            if (compare.action) {
+              compare.action()
+              setCompare(null)
+              return
+            }
+            statusStore.flash(project.getFiles()[compare.path] == null ? `${compare.path} restored` : 'Version restored. Ctrl+Z undoes it')
+            void project.restoreVersion(compare.path, compare.snap.text)
+            setCompare(null)
+          }}
+        />
+      )}
       {(panel === 'settings' || panel === 'shortcuts') && (
         <div className={`absolute inset-x-0 bottom-6 z-40 ${showHeader && !zen ? 'top-12' : 'top-0'}`}>
           {panel === 'settings' ? <SettingsPanel onClose={() => setPanel(null)} /> : <ShortcutsPanel onClose={() => setPanel(null)} />}
@@ -903,6 +1026,8 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
       )}
       {!zen && (
         <StatusBar
+          changes={changes.length}
+          onBranch={() => showView('scm')}
           unsaved={project.unsaved.size}
           onSave={() => void saveNow()}
           onTheme={() => setPanel('themes')}

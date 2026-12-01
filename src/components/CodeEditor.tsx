@@ -9,6 +9,9 @@ import { editorOptions, monacoThemeId, settingsStore, suggestOptions } from '../
 import { statusStore } from '../lib/statusStore'
 import { activityStore } from '../lib/activity'
 import { bookmarkStore } from '../lib/bookmarks'
+import { hunks } from '../lib/linediff'
+import { scmStore } from '../lib/scm'
+import { workspaceStore } from '../lib/workspace'
 import { progressStore } from '../lib/progress'
 import { attachPowerMode } from '../lib/powerMode'
 import { attachSpellcheck } from '../lib/spellcheck'
@@ -344,14 +347,61 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         else markTimer = window.setTimeout(saveMarks, 300)
       })
       const markModel = editor.onDidChangeModel(showMarks)
+      const dirty = editor.createDecorationsCollection()
+      let dirtyTimer = 0
+      const dirtyColors = { added: '#2ea043', modified: '#0078d4', deleted: '#f85149' }
+      const showDirty = () => {
+        window.clearTimeout(dirtyTimer)
+        const model = editor.getModel()
+        const base = model ? scmStore.headFiles(workspaceStore.get())?.[markPath()] : undefined
+        if (!model || base == null) return dirty.clear()
+        const text = model.getValue()
+        if (text === base) return dirty.clear()
+        const last = model.getLineCount()
+        dirty.set(
+          hunks(base, text).map((hunk) => ({
+            range: new monaco.Range(Math.min(hunk.start, last), 1, Math.min(hunk.end, last), 1),
+            options: {
+              isWholeLine: true,
+              linesDecorationsClassName: `dirty-${hunk.kind}`,
+              overviewRuler: { color: dirtyColors[hunk.kind], position: monaco.editor.OverviewRulerLane.Left },
+            },
+          })),
+        )
+      }
+      const dirtyEdits = editor.onDidChangeModelContent(() => {
+        window.clearTimeout(dirtyTimer)
+        dirtyTimer = window.setTimeout(showDirty, 250)
+      })
+      const dirtyModel = editor.onDidChangeModel(showDirty)
+      const dirtyRepo = scmStore.subscribe(showDirty)
+      const dirtyClick = editor.onMouseDown((event) => {
+        if (event.target.type !== monaco.editor.MouseTargetType.GUTTER_LINE_DECORATIONS) return
+        const line = event.target.position?.lineNumber
+        if (line && dirty.getRanges().some((range) => line >= range.startLineNumber && line <= range.endLineNumber)) window.dispatchEvent(new CustomEvent('pg:scm-diff', { detail: markPath() }))
+      })
+      showDirty()
       showMarks()
       const jumpMark = (step: 1 | -1) => {
-        const lines = marks.getRanges().map((range) => range.startLineNumber).sort((a, b) => a - b)
-        if (!lines.length) return
-        const here = editor.getPosition()?.lineNumber ?? 1
-        const target = step === 1 ? lines.find((line) => line > here) ?? lines[0] : [...lines].reverse().find((line) => line < here) ?? lines[lines.length - 1]
-        editor.setPosition({ lineNumber: target, column: 1 })
-        editor.revealLineInCenter(target)
+        const here = markPath()
+        const files = getFilesRef.current()
+        const all = Object.entries(bookmarkStore.get())
+          .filter(([path]) => path !== here && files[path] != null)
+          .flatMap(([path, lines]) => lines.map((line) => ({ path, line })))
+        all.push(...marks.getRanges().map((range) => ({ path: here, line: range.startLineNumber })))
+        if (!all.length) return
+        all.sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
+        const line = editor.getPosition()?.lineNumber ?? 1
+        const after = (item: { path: string; line: number }) => (item.path === here ? item.line > line : item.path > here)
+        const before = (item: { path: string; line: number }) => (item.path === here ? item.line < line : item.path < here)
+        const target = step === 1 ? all.find(after) ?? all[0] : [...all].reverse().find(before) ?? all[all.length - 1]
+        if (target.path === here) {
+          editor.setPosition({ lineNumber: target.line, column: 1 })
+          editor.revealLineInCenter(target.line)
+          return
+        }
+        onOpenRef.current(target.path)
+        requestAnimationFrame(() => handle.current.reveal(target.path, target.line, 1))
       }
       editor.addAction({
         id: 'playground.bookmarkToggle',
@@ -372,6 +422,11 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       editor.onDidDispose(() => {
         markEdits.dispose()
         markModel.dispose()
+        window.clearTimeout(dirtyTimer)
+        dirtyEdits.dispose()
+        dirtyModel.dispose()
+        dirtyRepo()
+        dirtyClick.dispose()
         window.clearTimeout(markTimer)
       })
       editor.addAction({

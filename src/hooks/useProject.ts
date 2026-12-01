@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { canRename, fileMeta, folderChain, isValidFileName, isValidFolderName, moveFiles, movesForPrefix, parentFolders, uniqueFolders, withPinnedTabs } from '../lib/files'
 import { clearProject, loadProject, saveProject, type SavedProject } from '../lib/storage'
 import { editEvents } from '../lib/editEvents'
+import { historyStore } from '../lib/history'
 import { settingsStore } from '../lib/settings'
 import type { Incoming } from '../lib/upload'
 import { externalPreviewWindow } from '../lib/previewWindow'
@@ -380,14 +381,16 @@ export function useProject() {
 
   const onEdit = useCallback(
     (path: string, value: string) => {
-      if (filesRef.current[path] === value) return
+      const before = filesRef.current[path]
+      if (before === value) return
+      if (before != null) historyStore.edited(workspace, path, before, value)
       filesRef.current[path] = value
       lastEditAt.current = Date.now()
       schedule()
       persist(path)
       editEvents.emit()
     },
-    [persist, schedule],
+    [persist, schedule, workspace],
   )
 
   const onMarkers = useCallback((next: Problem[]) => {
@@ -439,6 +442,7 @@ export function useProject() {
   const deleteFile = useCallback(
     (name: string) => {
       if (filesRef.current[name] == null) return
+      void historyStore.record(workspace, name, filesRef.current[name], 'Deleted')
       delete filesRef.current[name]
       const nextPaths = Object.keys(filesRef.current)
       setPaths(nextPaths)
@@ -454,7 +458,7 @@ export function useProject() {
       persist(name)
       schedule(true)
     },
-    [active, persist, schedule],
+    [active, persist, schedule, workspace],
   )
 
   const commitFiles = useCallback(
@@ -562,6 +566,7 @@ export function useProject() {
   )
 
   const reset = useCallback(() => {
+    void historyStore.recordAll(workspace, filesRef.current, 'Before reset')
     clearProject(workspace)
     setUnsaved(new Set())
     setName(undefined)
@@ -583,6 +588,7 @@ export function useProject() {
 
   const openProject = useCallback(
     (next: SavedProject) => {
+      void historyStore.recordAll(workspace, filesRef.current, 'Before opening a project')
       filesRef.current = { ...next.files }
       const nextPaths = Object.keys(filesRef.current)
       const nextFolders = uniqueFolders([...(next.folders ?? []), ...nextPaths.flatMap((path) => parentFolders(path))])
@@ -611,6 +617,7 @@ export function useProject() {
       if (!incoming.length) return
       const nextFiles: Record<string, string> = {}
       for (const file of incoming) nextFiles[file.path] = file.text
+      void historyStore.recordAll(workspace, filesRef.current, 'Before import')
       const info = WORKSPACES[workspace]
       const defaults = info.defaults().files
       for (const pinned of info.pinned) {
@@ -656,13 +663,17 @@ export function useProject() {
     (incoming: Incoming[]) => {
       if (!incoming.length) return 0
       const nextFiles = { ...filesRef.current }
-      for (const file of incoming) nextFiles[file.path] = file.text
+      for (const file of incoming) {
+        const old = filesRef.current[file.path]
+        if (old != null && old !== file.text) void historyStore.record(workspace, file.path, old, 'Before upload')
+        nextFiles[file.path] = file.text
+      }
       const first = incoming.find((file) => /\.(tsx|jsx|ts|js|html|css)$/.test(file.path))?.path ?? incoming[0].path
       setFolders((prev) => uniqueFolders([...prev, ...incoming.flatMap((file) => parentFolders(file.path))]))
       commitFiles(nextFiles, first, tabsRef.current.includes(first) ? tabsRef.current : [...tabsRef.current, first])
       return incoming.length
     },
-    [commitFiles],
+    [commitFiles, workspace],
   )
 
   const format = useCallback(() => editorRef.current?.format(), [])
@@ -747,6 +758,25 @@ export function useProject() {
     editorRef.current?.replace(path, value)
   }, [])
 
+  const restoreVersion = useCallback(
+    async (path: string, text: string) => {
+      const current = filesRef.current[path]
+      if (current === text) return
+      if (current != null) {
+        await historyStore.record(workspace, path, current, 'Before restore')
+        await historyStore.record(workspace, path, text, 'Restored')
+        editorRef.current?.replace(path, text)
+        setOpenTabs((tabs) => withPinnedTabs(tabs.includes(path) ? tabs : [...tabs, path], Object.keys(filesRef.current)))
+        setActive(path)
+        return
+      }
+      await historyStore.record(workspace, path, text, 'Restored')
+      setFolders((prev) => uniqueFolders([...prev, ...parentFolders(path)]))
+      commitFiles({ ...filesRef.current, [path]: text }, path, [...tabsRef.current, path])
+    },
+    [commitFiles, workspace],
+  )
+
   const problems = useMemo(() => [...buildProblems, ...markers], [buildProblems, markers])
 
   return {
@@ -808,5 +838,6 @@ export function useProject() {
     revealProblem,
     goTo,
     replaceFile,
+    restoreVersion,
   }
 }

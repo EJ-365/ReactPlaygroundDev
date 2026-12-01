@@ -4,7 +4,8 @@ import { settingsStore } from './settings'
 import { statusStore } from './statusStore'
 import { toastStore } from './toast'
 
-type Saved = { xp: number; unlocked: string[]; goalDays: string[]; focus: Record<string, number>; fixes: number; welcomed: string; challenges: string[] }
+type Task = { day: string; text: string; at: number }
+type Saved = { xp: number; unlocked: string[]; goalDays: string[]; focus: Record<string, number>; fixes: number; welcomed: string; challenges: string[]; tasks: Task[]; commits: number }
 type Stats = Saved & { streak: number; todayMs: number; hour: number; level: number }
 
 const KEY = 'react-playground.progress'
@@ -26,6 +27,9 @@ export const ACHIEVEMENTS: { id: string; title: string; detail: string; test: (s
   { id: 'bird', title: 'Early Bird', detail: 'Code between 5 and 8 AM', test: (s) => s.xp > 0 && s.hour >= 5 && s.hour < 8 },
   { id: 'challenger', title: 'Challenger', detail: 'Finish a daily challenge', test: (s) => s.challenges.length >= 1 },
   { id: 'grinder', title: 'Daily Grinder', detail: 'Finish 7 daily challenges', test: (s) => s.challenges.length >= 7 },
+  { id: 'ship', title: 'Ship It', detail: 'Make your first commit', test: (s) => s.commits >= 1 },
+  { id: 'committer', title: 'Committed', detail: 'Make 25 commits', test: (s) => s.commits >= 25 },
+  { id: 'finisher', title: 'Finisher', detail: 'Check off 10 focus tasks', test: (s) => s.tasks.length >= 10 },
   { id: 'lv5', title: 'Rising Star', detail: 'Reach level 5', test: (s) => s.level >= 5 },
   { id: 'lv10', title: 'Legend', detail: 'Reach level 10', test: (s) => s.level >= 10 },
 ]
@@ -56,12 +60,14 @@ function load(): Saved {
         fixes: Math.max(0, Number(raw.fixes) || 0),
         welcomed: typeof raw.welcomed === 'string' ? raw.welcomed : '',
         challenges: Array.isArray(raw.challenges) ? raw.challenges.filter((id) => typeof id === 'string').slice(-400) : [],
+        tasks: Array.isArray(raw.tasks) ? raw.tasks.filter((task) => task && typeof task.text === 'string' && typeof task.day === 'string').slice(-300) : [],
+        commits: Math.max(0, Number(raw.commits) || 0),
       }
     }
   } catch {
     /* ignore corrupt data */
   }
-  return { xp: 0, unlocked: [], goalDays: [], focus: {}, fixes: 0, welcomed: '', challenges: [] }
+  return { xp: 0, unlocked: [], goalDays: [], focus: {}, fixes: 0, welcomed: '', challenges: [], tasks: [], commits: 0 }
 }
 
 let data = load()
@@ -88,21 +94,33 @@ function summarize() {
     goalDone: data.goalDays.includes(dayKey()),
     challengeDone: data.challenges.includes(dayKey()),
     challengeCount: data.challenges.length,
+    tasksToday: data.tasks.filter((task) => task.day === dayKey()),
+    tasksTotal: data.tasks.length,
   }
 }
 
 let snapshot = summarize()
 
-function save() {
+let dirty = false
+
+function write() {
   window.clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data))
-    } catch {
-      /* storage full or blocked */
-    }
-  }, 1500)
+  if (!dirty) return
+  dirty = false
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data))
+  } catch {
+    /* storage full or blocked */
+  }
 }
+
+function save() {
+  dirty = true
+  window.clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(write, 1500)
+}
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', write)
 
 function refresh() {
   const before = snapshot
@@ -128,6 +146,7 @@ function refresh() {
     snapshot.focusToday !== before.focusToday ||
     snapshot.goalDone !== before.goalDone ||
     snapshot.challengeDone !== before.challengeDone ||
+    snapshot.tasksTotal !== before.tasksTotal ||
     snapshot.goalMinutes !== before.goalMinutes ||
     Math.round(snapshot.goalProgress * 100) !== Math.round(before.goalProgress * 100)
   ) {
@@ -157,6 +176,17 @@ export const progressStore = {
     const key = dayKey()
     data.focus = { ...data.focus, [key]: (data.focus[key] ?? 0) + 1 }
     data.xp += minutes * 2
+    refresh()
+  },
+  committed() {
+    data.commits += 1
+    data.xp += 5
+    refresh()
+  },
+  taskDone(text: string) {
+    data.tasks = [...data.tasks, { day: dayKey(), text, at: Date.now() }].slice(-300)
+    data.xp += 20
+    toastStore.push({ tone: 'xp', title: 'Task done! +20 XP', body: `“${text}” is checked off. That's ${snapshot.tasksToday.length + 1} today.` })
     refresh()
   },
   completeChallenge() {

@@ -7,8 +7,11 @@ import type { FileProblems } from '../types'
 import { ContextMenu, menuEvent, type MenuItem, type MenuState } from './ContextMenu'
 import { FileIcon } from './FileIcon'
 
+import type { ChangeStatus } from '../lib/scm'
+
 type Props = {
   root: string
+  gitStatus: Record<string, ChangeStatus>
   paths: string[]
   folders: string[]
   active: string
@@ -74,7 +77,7 @@ async function copyPath(path: string) {
   statusStore.flash((await copyText(path)) ? 'Path copied' : path)
 }
 
-export function Sidebar({ root, paths, folders, active, fileProblems, onOpen, onDelete, onDeleteFolder, onCreate, onCreateFolder, onRename, onMove, onUploadFiles, onUploadFolder, onDownloadFile, onDownloadFolder, creating, folderNames, onCreateSubmit, onCreateCancel }: Props) {
+export function Sidebar({ root, paths, folders, active, fileProblems, gitStatus, onOpen, onDelete, onDeleteFolder, onCreate, onCreateFolder, onRename, onMove, onUploadFiles, onUploadFolder, onDownloadFile, onDownloadFolder, creating, folderNames, onCreateSubmit, onCreateCancel }: Props) {
   const tree = fileTree(paths, folders)
   const [collapsed, setCollapsed] = useState(loadCollapsed)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -201,7 +204,7 @@ export function Sidebar({ root, paths, folders, active, fileProblems, onOpen, on
     if (path) onMove(path, dest)
   }
 
-  const actions: Actions = { active, fileProblems, collapsed, dropAt, onToggle, onOpen, onDelete, onDeleteFolder, onCreate, onCreateFolder, onRename, onMove, onDownloadFile, onDownloadFolder, paths, creating, folderNames, onCreateSubmit, onCreateCancel, onMenu, onDragStart, onDragEnd, onDragOver, onDrop }
+  const actions: Actions = { active, fileProblems, gitStatus, collapsed, dropAt, onToggle, onOpen, onDelete, onDeleteFolder, onCreate, onCreateFolder, onRename, onMove, onDownloadFile, onDownloadFolder, paths, creating, folderNames, onCreateSubmit, onCreateCancel, onMenu, onDragStart, onDragEnd, onDragOver, onDrop }
 
   return (
     <div className="flex h-full w-full flex-col bg-sidebar">
@@ -423,6 +426,7 @@ function folderProblems(files: Record<string, FileProblems>, folder: string): Fi
 }
 
 function FileRow({ path, name, depth, active, problems, actions }: { path: string; name: string; depth: number; active: boolean; problems?: FileProblems; actions: Actions }) {
+  const git = actions.gitStatus[path]
   const parent = parentOf(path)
   const onOpen = actions.onOpen
   const onDelete = actions.onDelete
@@ -441,7 +445,12 @@ function FileRow({ path, name, depth, active, problems, actions }: { path: strin
       {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-accent" />}
       <button type="button" onClick={() => onOpen(path)} onDoubleClick={onRename} className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left">
         <span className="grid w-5 shrink-0 place-items-center"><FileIcon path={path} size={15} /></span>
-        <span className={`min-w-0 flex-1 truncate ${tone(problems)}`}>{name}</span>
+        <span className={`min-w-0 flex-1 truncate ${problems ? tone(problems) : git === 'A' ? 'text-emerald-400' : git === 'M' ? 'text-amber-300' : ''}`}>{name}</span>
+        {git && (
+          <span data-testid={`git-${path}`} title={git === 'A' ? 'Untracked: new since your last commit' : 'Modified since your last commit'} className={`shrink-0 pr-1 font-mono text-[10.5px] font-semibold group-hover:hidden group-focus-within:hidden ${git === 'A' ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {git === 'A' ? 'U' : 'M'}
+          </span>
+        )}
         {problems && (
           <span data-testid={`problems-${path}`} title={`${problems.errors} errors, ${problems.warnings} warnings`} className={`shrink-0 pr-1 text-[11px] font-medium group-hover:hidden group-focus-within:hidden ${tone(problems)}`}>
             {problems.errors || problems.warnings}

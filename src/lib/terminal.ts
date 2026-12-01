@@ -1,6 +1,8 @@
 import { isValidFileName, isValidFolderName, normalizePath } from './files'
 import type { RunHandle, Stream } from './nodeRunner'
 import type { Problem } from '../types'
+import type { Change, Commit } from './scm'
+import { unified } from './linediff'
 import { WORKSPACES, type WorkspaceId } from './workspace'
 
 export type Tone = 'out' | 'err' | 'muted' | 'dir' | 'ok' | 'accent'
@@ -22,6 +24,15 @@ export type ShellContext = {
   open: (path: string) => void
   run: () => void
   close: () => void
+  git: {
+    ready: () => boolean
+    changes: () => Change[]
+    log: () => Commit[]
+    head: () => Record<string, string> | null
+    commit: (message: string) => Commit | null
+    discard: (paths: string[]) => void
+    undo: () => Commit | null
+  }
 }
 
 export type ShellIO = {
@@ -51,6 +62,7 @@ export const COMMANDS: Record<string, string> = {
   node: 'Run a JavaScript or TypeScript file (node script.js, node -e "code")',
   python: 'Run the Python project in the preview via Pyodide (python, py)',
   'go/cargo/javac/dotnet/gcc': 'Compile and run the project on the Wandbox runner (in C++/Java/C#/Go/Rust workspaces)',
+  git: 'git status, diff, add, commit -m "msg", log, restore <file>, reset --soft HEAD~1 (saved in this browser)',
   npm: 'npm start / npm run dev reloads the preview, npm run build checks for errors',
   history: 'Show previous commands',
   clear: 'Clear the terminal (Ctrl+L)',
@@ -367,6 +379,8 @@ async function runOne(ctx: ShellContext, io: ShellIO, text: string): Promise<num
       ctx.run()
       return 0
     }
+    case 'git':
+      return runGit(ctx, io, args)
     case 'npm':
     case 'pnpm':
     case 'yarn':
@@ -425,6 +439,158 @@ async function runNode(ctx: ShellContext, io: ShellIO, args: string[]) {
       io.clear,
     )
   })
+}
+
+const GIT_WORD: Record<Change['status'], string> = { M: 'modified:   ', A: 'new file:   ', D: 'deleted:    ' }
+
+function runGit(ctx: ShellContext, io: ShellIO, args: string[]) {
+  const [sub = '', ...rest] = args
+  const git = ctx.git
+  if (sub === '--version' || sub === 'version') {
+    io.print('git version 2.45.0 (playground, commits stay in this browser)')
+    return 0
+  }
+  if (!git.ready()) {
+    io.print('fatal: the repository is still opening, try again in a moment', 'err')
+    return 128
+  }
+  const short = (commit: Commit) => commit.id.slice(0, 7)
+  switch (sub) {
+    case 'status': {
+      const changes = git.changes()
+      if (rest.includes('-s') || rest.includes('--short')) {
+        for (const change of changes) io.printParts([{ text: change.status === 'A' ? '?? ' : ` ${change.status} `, tone: change.status === 'D' ? 'err' : change.status === 'A' ? 'ok' : 'accent' }, { text: change.path, tone: 'out' }])
+        return 0
+      }
+      io.print('On branch main')
+      if (!changes.length) {
+        io.print('nothing to commit, working tree clean')
+        return 0
+      }
+      const tracked = changes.filter((change) => change.status !== 'A')
+      const untracked = changes.filter((change) => change.status === 'A')
+      if (tracked.length) {
+        io.print('Changes not staged for commit:')
+        io.print('  (use "git restore <file>..." to discard changes in working directory)', 'muted')
+        for (const change of tracked) io.print(`\t${GIT_WORD[change.status]}${change.path}`, 'err')
+      }
+      if (untracked.length) {
+        io.print('Untracked files:')
+        for (const change of untracked) io.print(`\t${change.path}`, 'err')
+      }
+      io.print('Staging is automatic here: git commit -m "message" commits every change.', 'muted')
+      return 0
+    }
+    case 'diff': {
+      const head = git.head() ?? {}
+      const files = ctx.files()
+      const only = rest.filter((arg) => !arg.startsWith('-')).map((arg) => normalizePath(arg))
+      const changes = git.changes().filter((change) => !only.length || only.includes(change.path))
+      if (rest.includes('--stat')) {
+        for (const change of changes) {
+          const lines = unified(change.path, head[change.path], files[change.path])
+          const plus = lines.filter((line) => line.startsWith('+') && !line.startsWith('+++')).length
+          const minus = lines.filter((line) => line.startsWith('-') && !line.startsWith('---')).length
+          io.printParts([{ text: ` ${change.path.padEnd(28)} | ${String(plus + minus).padStart(3)} `, tone: 'out' }, { text: '+'.repeat(Math.min(plus, 30)), tone: 'ok' }, { text: '-'.repeat(Math.min(minus, 30)), tone: 'err' }])
+        }
+        io.print(` ${changes.length} file${changes.length === 1 ? '' : 's'} changed`)
+        return 0
+      }
+      for (const change of changes) {
+        for (const line of unified(change.path, head[change.path], files[change.path])) {
+          const tone: Tone = line.startsWith('@@') ? 'accent' : line.startsWith('+') && !line.startsWith('+++') ? 'ok' : line.startsWith('-') && !line.startsWith('---') ? 'err' : /^(diff|---|\+\+\+|new file|deleted file)/.test(line) ? 'dir' : 'out'
+          io.print(line, tone)
+        }
+      }
+      return 0
+    }
+    case 'add':
+    case 'stage':
+      io.print('Staging is automatic here: git commit includes every change.', 'muted')
+      return 0
+    case 'commit': {
+      const index = rest.findIndex((arg) => /^-a?m$/.test(arg) || arg === '--message')
+      const message = index >= 0 ? rest[index + 1] ?? '' : ''
+      if (!message.trim()) {
+        io.print('Aborting commit due to empty commit message. Use: git commit -m "what you changed"', 'err')
+        return 1
+      }
+      const count = git.changes().length
+      const commit = git.commit(message)
+      if (!commit) {
+        io.print('On branch main\nnothing to commit, working tree clean')
+        return 1
+      }
+      io.print(`[main ${short(commit)}] ${commit.message.split('\n')[0]}`)
+      io.print(` ${count} file${count === 1 ? '' : 's'} changed`)
+      return 0
+    }
+    case 'log': {
+      const log = git.log()
+      const limitArg = rest.find((arg) => /^-n?\d+$/.test(arg))
+      const limit = limitArg ? Number(limitArg.replace(/^-n?/, '')) : log.length
+      for (const [index, commit] of log.slice(0, limit).entries()) {
+        if (rest.includes('--oneline')) {
+          io.printParts([{ text: `${short(commit)} `, tone: 'accent' }, ...(index === 0 ? [{ text: '(HEAD -> main) ', tone: 'ok' as Tone }] : []), { text: commit.message.split('\n')[0], tone: 'out' }])
+          continue
+        }
+        io.printParts([{ text: `commit ${commit.id}`, tone: 'accent' }, ...(index === 0 ? [{ text: ' (HEAD -> main)', tone: 'ok' as Tone }] : [])])
+        io.print(`Date:   ${new Date(commit.at).toString().replace(/ \(.*\)$/, '')}`, 'muted')
+        io.print('')
+        for (const line of commit.message.split('\n')) io.print(`    ${line}`)
+        io.print('')
+      }
+      return 0
+    }
+    case 'restore':
+    case 'checkout': {
+      const paths = rest.filter((arg) => !arg.startsWith('-')).map((arg) => normalizePath(resolvePath(io.cwd, arg)))
+      if (!paths.length) {
+        io.print(`usage: git ${sub} <file>... (use "git ${sub} ." for every file)`, 'err')
+        return 1
+      }
+      const changes = git.changes()
+      const targets = paths.includes('.') || paths.includes('') ? changes.map((change) => change.path) : paths.filter((path) => changes.some((change) => change.path === path))
+      if (!targets.length) {
+        io.print(`error: pathspec '${rest.join(' ')}' did not match any changed file`, 'err')
+        return 1
+      }
+      git.discard(targets)
+      io.print(`Restored ${targets.length} file${targets.length === 1 ? '' : 's'} to the last commit. Your previous text is in the Timeline.`, 'ok')
+      return 0
+    }
+    case 'reset': {
+      if (!rest.some((arg) => /^HEAD(~1|\^)$/.test(arg))) {
+        io.print('Only "git reset --soft HEAD~1" (undo the last commit, keep your files) is available here.', 'muted')
+        return 1
+      }
+      const undone = git.undo()
+      if (!undone) {
+        io.print('fatal: cannot undo the initial commit', 'err')
+        return 128
+      }
+      io.print(`Undid commit ${short(undone)} "${undone.message.split('\n')[0]}". Your files are unchanged.`, 'ok')
+      return 0
+    }
+    case 'branch':
+      io.printParts([{ text: '* ', tone: 'ok' }, { text: 'main', tone: 'ok' }])
+      return 0
+    case 'init':
+      io.print('Reinitialized existing Git repository (saved in this browser)')
+      return 0
+    case 'push':
+    case 'pull':
+    case 'fetch':
+    case 'clone':
+    case 'remote':
+      io.print(`git ${sub}: there is no remote here; commits stay in this browser. Download the project (Ctrl+Alt+S) to push it with your own Git.`, 'muted')
+      return 1
+    default:
+      io.print('usage: git <command>', 'accent')
+      for (const [name, detail] of [['status', 'show changed files'], ['diff', 'show line changes (--stat for a summary)'], ['add', 'staging is automatic'], ['commit -m "msg"', 'save a commit'], ['log', 'list commits (--oneline, -5)'], ['restore <file>', 'discard changes to a file'], ['reset --soft HEAD~1', 'undo the last commit']] as const)
+        io.printParts([{ text: `  ${name.padEnd(20)}`, tone: 'ok' }, { text: detail, tone: 'muted' }])
+      return sub ? 1 : 0
+  }
 }
 
 async function runNpm(ctx: ShellContext, io: ShellIO, tool: string, args: string[]) {

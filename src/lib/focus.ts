@@ -4,9 +4,10 @@ import { settingsStore } from './settings'
 import { toastStore } from './toast'
 
 type Phase = 'idle' | 'focus' | 'break'
-type Saved = { phase: Phase; endsAt: number; left: number; paused: boolean; minutes: number; startKeys?: number }
+type Saved = { phase: Phase; endsAt: number; left: number; paused: boolean; minutes: number; startKeys?: number; task?: string; review?: string }
 
 const KEY = 'react-playground.focus'
+const TASK_KEY = 'react-playground.focus-task'
 const BREAKS: Record<number, number> = { 5: 1, 15: 3, 25: 5, 50: 10 }
 
 function load(): Saved {
@@ -20,6 +21,23 @@ function load(): Saved {
 }
 
 let state = load()
+let draft = (() => {
+  try {
+    return localStorage.getItem(TASK_KEY) ?? ''
+  } catch {
+    return ''
+  }
+})()
+
+function saveDraft(text: string) {
+  draft = text.slice(0, 120)
+  try {
+    if (draft) localStorage.setItem(TASK_KEY, draft)
+    else localStorage.removeItem(TASK_KEY)
+  } catch {
+    /* ignore */
+  }
+}
 let timer = 0
 const listeners = new Set<() => void>()
 let snapshot = view()
@@ -32,7 +50,7 @@ function remaining() {
 function view() {
   const total = (state.phase === 'break' ? BREAKS[state.minutes] ?? 5 : state.phase === 'focus' ? state.minutes : settingsStore.get().focusMinutes) * 60_000
   const left = remaining()
-  return { phase: state.phase, paused: state.paused, left, total, label: clock(left) }
+  return { phase: state.phase, paused: state.paused, left, total, label: clock(left), task: state.task ?? '', review: state.review ?? '', draft }
 }
 
 export function clock(ms: number) {
@@ -100,14 +118,15 @@ function tick() {
     progressStore.focusDone(state.minutes)
     const rest = BREAKS[state.minutes] ?? 5
     const edits = Math.max(0, activityStore.get().today.keys - (state.startKeys ?? 0))
-    const recap = edits ? ` You made ${edits.toLocaleString()} edit${edits === 1 ? '' : 's'}.` : ''
+    const recap = (edits ? ` You made ${edits.toLocaleString()} edit${edits === 1 ? '' : 's'}.` : '') + (state.task ? ` Did you finish “${state.task}”? Check it off in the Focus menu.` : '')
     if (state.minutes === 5) notify('Focus: 5 minutes done!', `Starting was the hardest part, and you did it.${recap} +10 XP. Keep the momentum with a full session after a 1-minute break.`)
     else notify('Focus session complete!', `${state.minutes} minutes done.${recap} +${state.minutes * 2} XP. Take a ${rest}-minute break.`)
     setZen(false)
-    state = { ...state, phase: 'break', endsAt: Date.now() + rest * 60_000, paused: false }
+    state = { ...state, phase: 'break', endsAt: Date.now() + rest * 60_000, paused: false, review: state.task }
   } else {
-    notify('Break is over', 'Ready for another round? Start a focus session from the status bar.')
-    state = { ...state, phase: 'idle', endsAt: 0, paused: false }
+    notify('Break is over', draft ? `Ready for another round on “${draft}”? Start a focus session from the status bar.` : 'Ready for another round? Start a focus session from the status bar.')
+    if (state.review) saveDraft(state.review)
+    state = { ...state, phase: 'idle', endsAt: 0, paused: false, task: undefined, review: undefined }
     stopTimer()
   }
   persist()
@@ -137,10 +156,11 @@ export const focusStore = {
   },
   start(length?: number) {
     const minutes = length ?? settingsStore.get().focusMinutes
-    state = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, left: 0, paused: false, minutes, startKeys: activityStore.get().today.keys }
+    const task = draft.trim() || undefined
+    state = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, left: 0, paused: false, minutes, startKeys: activityStore.get().today.keys, task }
     if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {})
     setZen(true)
-    toastStore.push({ tone: 'focus', title: `Focus for ${minutes} minutes`, body: minutes === 5 ? 'Just 5 minutes. You can stop after that, but you probably won\'t want to.' : 'Notifications and the tab title will tell you when time is up.' })
+    toastStore.push({ tone: 'focus', title: task ? `Focus for ${minutes} minutes: ${task}` : `Focus for ${minutes} minutes`, body: minutes === 5 ? 'Just 5 minutes. You can stop after that, but you probably won\'t want to.' : 'Notifications and the tab title will tell you when time is up.' })
     persist()
     startTimer()
     emit()
@@ -150,6 +170,24 @@ export const focusStore = {
     state = state.paused ? { ...state, paused: false, endsAt: Date.now() + state.left } : { ...state, paused: true, left: remaining() }
     if (state.paused) stopTimer()
     else startTimer()
+    persist()
+    emit()
+  },
+  setDraft(text: string) {
+    saveDraft(text)
+    if (state.phase === 'focus') state = { ...state, task: draft.trim() || undefined }
+    persist()
+    emit()
+  },
+  /** Answer the "did you finish it?" question after a session. */
+  review(done: boolean) {
+    const task = state.review
+    if (!task) return
+    if (done) {
+      progressStore.taskDone(task)
+      saveDraft('')
+    } else saveDraft(task)
+    state = { ...state, review: undefined }
     persist()
     emit()
   },

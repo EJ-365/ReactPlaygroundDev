@@ -5,9 +5,35 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '1.8.0'
+export const APP_VERSION = '2.0.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '2.0.0',
+    date: '2026-12-01',
+    title: 'Source Control: Git in your browser',
+    items: [
+      'Source Control view (Ctrl+Shift+G): changed files with M/U/D, commit with a message (Ctrl+Enter), discard changes, undo the last commit',
+      'Compare any changed file with the last commit, or any file in an older commit with your code now',
+      'Change bars in the editor gutter: green for added lines, blue for changed, red for deleted. Click one to see the diff',
+      'Explorer shows M and U next to changed and new files; the status bar shows the branch (main* when there are changes)',
+      'Terminal git: status, diff (--stat), add, commit -m, log (--oneline), restore, reset --soft HEAD~1',
+      'Two new achievements: Ship It (first commit) and Committed (25 commits)',
+    ],
+  },
+  {
+    version: '1.9.0',
+    date: '2026-12-01',
+    title: 'Timeline: local history for every file',
+    items: [
+      'Timeline (clock icon in the activity bar): saved versions of each file, kept when you pause typing, on Ctrl+S, and before resets, uploads, restores and deletes',
+      'Compare any version with your current code side by side or inline, and restore it with one click (Ctrl+Z undoes it)',
+      'Deleted files can be brought back from the Timeline',
+      'Focus tasks: write what you will work on before a session and check it off at the end for +20 XP. A new achievement, Finisher, for 10 tasks',
+      'Streak freezes: earn one for every 7 days in a row (hold up to 2). A missed day uses a freeze instead of resetting your streak',
+      'Bookmark jumps (Ctrl+Alt+L / Ctrl+Alt+J) now go across files',
+    ],
+  },
   {
     version: '1.8.0',
     date: '2026-11-27',

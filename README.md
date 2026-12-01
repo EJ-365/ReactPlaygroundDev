@@ -103,14 +103,26 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 - **TODOs tab** in the bottom panel lists every TODO-style comment in the project; click to jump.
 - **Focus timer** (status bar or `Ctrl+K F`): 15/25/50 minute sessions with automatic breaks, a chime,
   a desktop notification and the time in the tab title. Optional Zen Mode while focusing.
-- **Levels, XP, daily goal and 18 achievements:** click the streak in the status bar. Stored only in
+- **Levels, XP, daily goal and 21 achievements:** click the streak in the status bar. Stored only in
   your browser.
 - **Daily challenge:** a small project idea every day in the streak card; mark it done for +75 XP.
 - **12-week heatmap** of the days you coded, in the streak card.
 - **Focus sounds:** rain, brown noise or white noise while a focus session runs (generated offline).
 - **Just 5 minutes:** a short starter session in the Focus menu for days you don't feel like coding.
 - **Typing speed (WPM)** and a session recap (edits made) at the end of each focus session.
-- **Bookmarks:** `Ctrl+Alt+K` toggles, `Ctrl+Alt+L` / `Ctrl+Alt+J` jump; listed in the TODOs tab.
+- **Bookmarks:** `Ctrl+Alt+K` toggles, `Ctrl+Alt+L` / `Ctrl+Alt+J` jump (across files); listed in the TODOs tab.
+- **Source Control (local Git):** `Ctrl+Shift+G` or the branch icon. Changed files show M/U in the
+  Explorer and green/blue/red bars in the editor gutter (click one to see the diff). Commit with a
+  message (Ctrl+Enter), compare any file with the last commit or an older one, discard changes, and
+  undo the last commit. The Terminal understands `git status`, `diff`, `add`, `commit -m`, `log`,
+  `restore` and `reset --soft HEAD~1`. Commits stay in your browser (IndexedDB).
+- **Timeline (local history):** the clock icon in the activity bar lists saved versions of the open file
+  (kept when you pause typing, on Ctrl+S, and before resets, uploads, restores and deletes). Click one to
+  compare it with your code side by side and restore it. Deleted files can be brought back. Stored in
+  IndexedDB in your browser; up to 50 versions per file.
+- **Focus tasks:** write what you'll work on before a focus session and check it off when it ends (+20 XP).
+- **Streak freezes:** earn one for every 7 days in a row (hold up to 2); a missed day uses one instead of
+  resetting your streak.
 - Multi-cursor, move/copy line, sticky scroll, bracket-pair colors, minimap, find and replace,
   go to line, go to symbol, and the error markers on the scrollbar.
 

@@ -456,6 +456,16 @@ body {
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .xp-bar { transition: none; } }
 
 .monaco-editor .bookmark-line { background: rgb(59 130 246 / 0.07); }
+.monaco-editor .dirty-added,
+.monaco-editor .dirty-modified,
+.monaco-editor .dirty-deleted { position: relative; cursor: pointer; }
+.monaco-editor .dirty-added::after,
+.monaco-editor .dirty-modified::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.monaco-editor .dirty-added::after { background: #2ea043; }
+.monaco-editor .dirty-modified::after { background: repeating-linear-gradient(-45deg, #0078d4, #0078d4 2px, #3794ff 2px, #3794ff 4px); }
+.monaco-editor .dirty-deleted::after { content: ''; position: absolute; left: 0; bottom: -4px; z-index: 1; border-left: 5px solid #f85149; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.monaco-editor .dirty-added:hover::after,
+.monaco-editor .dirty-modified:hover::after { width: 5px; }
 .monaco-editor .bookmark-glyph { position: relative; }
 .monaco-editor .bookmark-glyph::before {
   content: '';
