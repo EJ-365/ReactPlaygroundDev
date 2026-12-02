@@ -1,6 +1,6 @@
-import { CPP_PROJECT, CSHARP_PROJECT, DEFAULT_ACTIVE, DEFAULT_FILES, DEFAULT_TABS, GO_PROJECT, JAVA_PROJECT, PY_PROJECT, RUST_PROJECT, TS_ACTIVE, TS_FILES, TS_TABS, WEB_ACTIVE, WEB_FILES, WEB_TABS } from '../defaults'
+import { CPP_PROJECT, CSHARP_PROJECT, DEFAULT_ACTIVE, DEFAULT_FILES, DEFAULT_TABS, GO_PROJECT, JAVA_PROJECT, JS_PROJECT, PY_PROJECT, RUST_PROJECT, TS_ACTIVE, TS_FILES, TS_TABS, WEB_ACTIVE, WEB_FILES, WEB_TABS } from '../defaults'
 
-export const WORKSPACE_IDS = ['web', 'ts', 'react', 'python', 'cpp', 'java', 'csharp', 'go', 'rust'] as const
+export const WORKSPACE_IDS = ['web', 'js', 'ts', 'react', 'python', 'cpp', 'java', 'csharp', 'go', 'rust'] as const
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number]
 
 export type WorkspaceInfo = {
@@ -10,8 +10,8 @@ export type WorkspaceInfo = {
   status: string
   root: string
   storageKey: string
-  /** 'web' is driven by index.html, 'script' bundles a TS entry, 'python' runs via Pyodide, 'lang' is edit-only, 'react' bundles an entry module. */
-  kind: 'web' | 'script' | 'python' | 'lang' | 'react'
+  /** 'web' is driven by index.html, 'script' bundles a TS entry, 'node' runs plain JavaScript in a worker with no page, 'python' runs via Pyodide, 'lang' is edit-only, 'react' bundles an entry module. */
+  kind: 'web' | 'node' | 'script' | 'python' | 'lang' | 'react'
   /** The file announced by the "Running …" console message. */
   entry: string
   /** The script file auto-linked into index.html when nothing is referenced (web workspaces). */
@@ -35,6 +35,18 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceInfo> = {
     script: 'script.js',
     pinned: ['index.html', 'styles.css', 'script.js'],
     defaults: () => ({ files: { ...WEB_FILES }, openTabs: [...WEB_TABS], active: WEB_ACTIVE, folders: [] }),
+  },
+  js: {
+    id: 'js',
+    label: 'JavaScript',
+    short: 'JS',
+    status: 'JavaScript',
+    root: 'js-playground',
+    storageKey: 'react-playground.js.v1',
+    kind: 'node',
+    entry: 'main.js',
+    pinned: ['main.js'],
+    defaults: JS_PROJECT,
   },
   ts: {
     id: 'ts',

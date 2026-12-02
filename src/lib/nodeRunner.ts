@@ -5,7 +5,7 @@ export type RunHandle = {
   done: Promise<number>
 }
 
-const PRELUDE = String.raw`(() => {
+export const PRELUDE = String.raw`(() => {
   const post = (message) => self.postMessage(message);
   const tag = (value) => Object.prototype.toString.call(value).slice(8, -1);
   const quote = (text) => "'" + String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n') + "'";

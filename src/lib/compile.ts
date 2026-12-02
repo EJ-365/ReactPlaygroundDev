@@ -477,6 +477,7 @@ async function compileLang(info: WorkspaceInfo) {
 
 export async function compileProject(files: Record<string, string>, workspace: WorkspaceId) {
   const kind = WORKSPACES[workspace].kind
+  if (kind === 'node') return { html: '', problems: [] as Problem[], ok: true, useCdn: false }
   if (kind === 'python') return compilePython(WORKSPACES[workspace])
   if (kind === 'lang') return compileLang(WORKSPACES[workspace])
   await ensureCompiler()

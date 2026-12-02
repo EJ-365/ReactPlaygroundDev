@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, BookOpen, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, Timer, Trophy, WifiOff, X, ListTodo, Swords, Headphones, CalendarDays, Bookmark, Rocket, Gauge, History, Crosshair, Snowflake, GitBranch } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Braces, Check, Command, Copy, Download, Flame, Languages, Link2, Mail, MapPin, MonitorDown, MousePointer2, Sparkles, SpellCheck, Timer, Trophy, WifiOff, X, ListTodo, Swords, Headphones, CalendarDays, Bookmark, Rocket, Gauge, History, Crosshair, Snowflake, GitBranch } from 'lucide-react'
 import { FileIcon } from '../components/FileIcon'
 import { installStore } from '../lib/install'
 import { CREATOR, GitHubIcon, GitHubStarButton, Kbd, Logo, REPO, SiteLayout } from './SiteLayout'
@@ -135,7 +135,7 @@ function Hero() {
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-24">
         <div className="max-w-4xl">
           <p data-reveal className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/[0.03] py-1 pl-1.5 pr-3 font-code text-[11px] text-muted">
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v2.0</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v2.1</span>
             open source · MIT · runs 100% in your browser
           </p>
           <h1 data-reveal style={delay(80)} className="mt-6 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[92px]">
@@ -383,7 +383,7 @@ function Stats() {
     { value: <CountUp to={0} />, label: 'accounts needed' },
     { value: <CountUp to={0} prefix="$" />, label: 'now, later, ever' },
     { value: <CountUp to={100} suffix="%" />, label: 'open source, MIT' },
-    { value: <CountUp to={23} />, label: 'editor themes' },
+    { value: <CountUp to={34} />, label: 'editor themes' },
   ]
   return (
     <section className="mx-auto grid max-w-7xl grid-cols-2 px-5 sm:px-8 lg:grid-cols-4">
@@ -549,7 +549,7 @@ function Workbench() {
         <Tile index={0} className="sm:col-span-2 lg:col-span-4" title="Command palette, quick open, Zen mode" body="Ctrl+Shift+P for every command, Ctrl+P for files, Ctrl+K Z to hide everything but the code. A searchable shortcut list is one keystroke away.">
           <PaletteDemo />
         </Tile>
-        <Tile index={1} className="lg:col-span-2" title="23 themes that color everything" body="Dark+, Dracula, Tokyo Night, Nord, Gruvbox, Rosé Pine and more. Every one gives JSX tags their own color.">
+        <Tile index={1} className="lg:col-span-2" title="34 themes that color everything" body="Dark+, Dracula, Tokyo Night, Nord, Gruvbox, Rosé Pine and more. Every one gives JSX tags their own color.">
           <ThemeDemo />
         </Tile>
         <Tile index={2} className="lg:col-span-2" title="A terminal for your files" body="ls, cat, touch, mkdir, node script.js, python main.py — next to Problems, Output and a Debug Console that doubles as a REPL.">
@@ -578,6 +578,7 @@ function Workbench() {
           { icon: <Swords size={18} />, title: 'A challenge every day', body: 'A fresh small project idea daily, from a counter to Snake. +75 XP when you finish.' },
           { icon: <Headphones size={18} />, title: 'Focus sounds', body: 'Rain, brown or white noise while you focus. Works offline.' },
           { icon: <CalendarDays size={18} />, title: '12-week heatmap', body: 'See every day you coded at a glance, like on GitHub.' },
+          { icon: <Braces size={18} />, title: 'JavaScript only', body: 'Run plain JS with no page. Results show next to each line; prompt() and long loops just work.' },
           { icon: <GitBranch size={18} />, title: 'Source Control', body: 'Commit, diff and discard like Git, with change bars in the gutter and git commands in the Terminal.' },
           { icon: <History size={18} />, title: 'Timeline', body: 'Every file keeps its own history. Compare old versions and restore them, even deleted files.' },
           { icon: <Crosshair size={18} />, title: 'Focus tasks', body: 'Name one task before a session, check it off when the timer rings.' },

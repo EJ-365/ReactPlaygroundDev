@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AlertTriangle, Bookmark, Bug, Info, ListTodo, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
+import { WORKSPACES, workspaceStore } from '../lib/workspace'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import { bookmarkStore } from '../lib/bookmarks'
 import type { ConsoleEntry, ConsoleTab, PanelLayout, Problem, Ser } from '../types'
@@ -219,7 +220,7 @@ function OutputView({ entries, filter, onReveal }: { entries: ConsoleEntry[]; fi
   const { scroller, onScroll } = useStickyScroll(visible)
   return (
     <div ref={scroller} onScroll={onScroll} data-testid="output-view" className="min-h-0 flex-1 overflow-auto bg-editor px-3 py-1.5 font-mono leading-[1.6]">
-      {visible.length === 0 && <p className="py-6 text-center font-sans text-xs text-muted/75">Nothing printed yet. <code>console.log</code> output from your page shows up here.</p>}
+      {visible.length === 0 && <p className="py-6 text-center font-sans text-xs text-muted/75">{WORKSPACES[workspaceStore.get()].kind === 'node' ? <>JavaScript output shows in the output pane on the right, next to the line that printed it.</> : <>Nothing printed yet. <code>console.log</code> output from your page shows up here.</>}</p>}
       {visible.map((entry) =>
         entry.problems?.length ? (
           <BuildErrorCard key={entry.id} entry={entry} problems={entry.problems} onReveal={onReveal} />

@@ -267,6 +267,27 @@ export const TS_TABS = ['main.ts']
 
 export const TS_ACTIVE = 'main.ts'
 
+const JS_MAIN = `// JavaScript only: no HTML, no web page. Each result shows next to its line.
+// It runs when you stop typing; Ctrl+Enter runs it with no time limit.
+
+const languages = ['JavaScript', 'Python', 'Rust']
+console.log(languages.length)
+
+const total = [3, 1, 4, 1, 5, 9].reduce((sum, n) => sum + n, 0)
+console.log('total', total)
+
+for (let i = 1; i <= 3; i++) {
+  console.log('loop', i)
+}
+
+const user = { name: 'Ada', skills: ['math', 'code'] }
+console.log(user)
+
+// alert(), confirm() and prompt() open a dialog; try:
+// const name = prompt('What is your name?', 'friend')
+// console.log('Hello, ' + name)
+`
+
 const PY_MAIN = `def fib(n: int) -> int:
     return n if n < 2 else fib(n - 1) + fib(n - 2)
 
@@ -331,6 +352,7 @@ export function singleFileProject(entry: string, source: string) {
   return { files: { [entry]: source }, openTabs: [entry], active: entry, folders: [] }
 }
 
+export const JS_PROJECT = () => singleFileProject('main.js', JS_MAIN)
 export const PY_PROJECT = () => singleFileProject('main.py', PY_MAIN)
 export const CPP_PROJECT = () => singleFileProject('main.cpp', CPP_MAIN)
 export const JAVA_PROJECT = () => singleFileProject('Main.java', JAVA_MAIN)

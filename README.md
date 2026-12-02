@@ -50,6 +50,7 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 | Workspace | What it runs | Download format |
 | --- | --- | --- |
 | **HTML · CSS · JS** | Plain `index.html` + `styles.css` + `script.js`, no framework. Files load exactly like a real browser: only what `index.html` links with `<link href>` and `<script src>` runs. `defer`, `type="module"` and `import` between your files all work — and a script tag can point at a `.ts`/`.tsx` file too (it's compiled the same way). | A folder you can open straight in a browser (linked `.ts`/`.tsx` scripts are transpiled to `.js` on export) |
+| **JavaScript** | Plain JavaScript with no page: `main.js` runs in a background worker, like Node or RunJS. Output shows on the right with the line that printed it, and each result also appears at the end of its line in the editor. `alert()`, `confirm()` and `prompt()` open a dialog in the output pane. It runs when you stop typing (stopped after 5 s, so an endless loop can't hang the app) and `Ctrl+Enter` runs it with no time limit; Stop ends any run. `import` between `.js` files and npm packages (esm.sh) work. | A `.zip` of the sources |
 | **TypeScript** | A standalone `main.ts` — no page markup needed. It's bundled and run on every preview refresh; imports between your `.ts` files and npm packages (from esm.sh) work. `node main.ts` in the Terminal runs it on its own. | A `.zip` of the TypeScript sources |
 | **React** | React 19 with JSX/TSX and TypeScript, compiled in the browser with esbuild (WebAssembly). npm packages can be imported by name and are loaded from [esm.sh](https://esm.sh). Tailwind classes work out of the box. | A runnable Vite project |
 | **Python** | A standalone `main.py` that actually runs — [Pyodide](https://pyodide.org) (real CPython in WebAssembly) executes it and `print()` lands in a terminal-style output window (and Output). The interpreter stays loaded, so the Debug Console is a live Python REPL; `python main.py` in the Terminal re-runs it. | A `.zip` of the Python sources |
@@ -163,10 +164,11 @@ of them). Each workspace keeps its own files, open tabs, preview and console.
 
 ### Themes and settings
 
-23 color themes with live preview (`Ctrl+K` then `Ctrl+T`): Dark+, Light+, Playground Midnight,
+34 color themes with live preview (`Ctrl+K` then `Ctrl+T`): Dark+, Light+, Visual Studio, Playground Midnight,
 One Dark Pro, Dracula, Monokai, GitHub Dark, GitHub Light, Night Owl, Tokyo Night, Catppuccin Mocha,
 SynthWave '84, Shades of Purple, Solarized Light, Nord, Gruvbox Dark, Rosé Pine, Ayu Mirage,
-Everforest Dark, Kanagawa Wave, Cobalt2, Catppuccin Latte and High Contrast.
+Everforest Dark, Kanagawa Wave, Cobalt2, Ayu Dark, Bespin, Blackboard, ColorCode, Duotone Dark,
+Lesser Dark, Lucario, Material, Neo, Tomorrow Night Bright, Catppuccin Latte and High Contrast.
 
 Settings (`Ctrl+,`) include font family and ligatures, font size, tab size, word wrap, minimap,
 line numbers, cursor style, whitespace rendering, bracket pairs, sticky scroll, auto-closing tags,

@@ -5,9 +5,23 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '2.0.0'
+export const APP_VERSION = '2.1.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '2.1.0',
+    date: '2026-12-02',
+    title: 'JavaScript workspace: run plain JS with no web page',
+    items: [
+      'New JavaScript workspace: main.js runs in a background worker, with no HTML or CSS. Output shows on the right with the line that printed it (click to jump)',
+      'Each console.log result also shows at the end of its line in the editor, with a count for loops',
+      'alert(), confirm() and prompt() open a dialog in the output pane; prompt() returns what you type',
+      'Big loops stay fast: thousands of lines show without freezing the app. Endless loops are stopped after 5 s on auto-run, and Stop ends any run',
+      'Output pane: run time, line count, filter, copy and an auto-run switch',
+      '11 new themes: Ayu Dark, Bespin, Blackboard, ColorCode, Duotone Dark, Lesser Dark, Lucario, Material, Neo, Tomorrow Night Bright and Visual Studio (34 in total)',
+      'Output keeps the last 2,000 lines instead of 400',
+    ],
+  },
   {
     version: '2.0.0',
     date: '2026-12-01',

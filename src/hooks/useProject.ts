@@ -8,6 +8,7 @@ import type { Incoming } from '../lib/upload'
 import { externalPreviewWindow } from '../lib/previewWindow'
 import { statusStore } from '../lib/statusStore'
 import { WORKSPACES, workspaceStore } from '../lib/workspace'
+import { jsRunStore, pickJsEntry } from '../lib/jsRun'
 import { formatSer } from '../components/ConsolePanel'
 import { subscribeTailwind, tailwindReady } from '../lib/tailwindService'
 import type { ConsoleEntry, ConsoleLevel, ConsoleTab, Device, EditorHandle, MobilePane, PanelLayout, Problem, Ser } from '../types'
@@ -119,6 +120,8 @@ export function useProject() {
     [save],
   )
 
+  useEffect(() => () => jsRunStore.stop(), [workspace])
+
   useEffect(() => {
     let auto = settingsStore.get().autoSave
     return settingsStore.subscribe(() => {
@@ -156,7 +159,7 @@ export function useProject() {
             next = [...next, item]
           }
         }
-        return next.length > 400 ? next.slice(-400) : next
+        return next.length > 2000 ? next.slice(-2000) : next
       })
     })
   }, [])
@@ -300,6 +303,14 @@ export function useProject() {
           if (shouldRun) runProgram(snapshot)
           else pythonTimer.current = window.setTimeout(() => runProgram({ ...filesRef.current }), settleDelay())
         } else if (kind === 'lang' && shouldRun) runProgram(snapshot)
+        else if (kind === 'node') {
+          const runJs = (files: Record<string, string>) => {
+            const entry = pickJsEntry(files, WORKSPACES[workspace].entry)
+            if (entry) jsRunStore.run(files, entry, true)
+          }
+          if (shouldRun) runJs(snapshot)
+          else if (jsRunStore.autoRun()) pythonTimer.current = window.setTimeout(() => runJs({ ...filesRef.current }), settleDelay())
+        }
         else if (kind === 'script' && shouldRun && previewRef.current === result.html) {
           pushEntry('system', [{ t: 'string', v: `Running ${WORKSPACES[workspace].entry}` }])
           iframeRef.current?.contentWindow?.location.reload()
@@ -652,6 +663,14 @@ export function useProject() {
 
   const run = useCallback(() => {
     const kind = WORKSPACES[workspace].kind
+    if (kind === 'node') {
+      window.clearTimeout(pythonTimer.current)
+      const files = { ...filesRef.current }
+      const entry = pickJsEntry(files, WORKSPACES[workspace].entry)
+      if (entry) jsRunStore.run(files, entry, false)
+      setPreviewOpen(true)
+      return
+    }
     if (kind === 'script' || kind === 'python' || kind === 'lang') {
       setConsoleOpen(true)
       setConsoleTab('output')
@@ -700,6 +719,27 @@ export function useProject() {
           })
           .then((result) => pushEntry(result.ok ? 'result' : 'error', [{ t: 'string', v: result.text }], 'repl'))
           .catch((error: unknown) => pushEntry('error', [{ t: 'string', v: error instanceof Error ? error.message : String(error) }], 'repl'))
+        return
+      }
+      if (info.kind === 'node') {
+        const statement = /^(const|let|var|function|class|for|while|if|do|switch|try|import)\b/.test(trimmed) || trimmed.includes(';')
+        const source = statement ? trimmed : `console.log(await (async () => (${trimmed}))())`
+        let failed = false
+        void import('../lib/nodeRunner').then(({ runScript }) => {
+          const handle = runScript(
+            source,
+            (stream, text) => {
+              if (stream === 'err') failed = true
+              pushEntry(stream === 'err' ? 'error' : 'result', [{ t: 'string', v: text.replace(/\n$/, '') }], 'repl')
+            },
+            () => undefined,
+          )
+          const guard = window.setTimeout(handle.stop, 5000)
+          void handle.done.then((code) => {
+            window.clearTimeout(guard)
+            if (code && !failed) pushEntry('error', [{ t: 'string', v: 'Stopped after 5 s' }], 'repl')
+          })
+        })
         return
       }
       if (info.kind === 'lang') {

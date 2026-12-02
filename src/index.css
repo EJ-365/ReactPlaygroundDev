@@ -477,3 +477,18 @@ body {
   background: #3b82f6;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
 }
+
+.monaco-editor .js-result {
+  margin-left: 2em;
+  color: rgb(var(--c-accent) / 0.8) !important;
+  opacity: 0.85;
+  font-style: italic;
+}
+
+.monaco-editor .js-result-error {
+  color: #f48771 !important;
+}
+
+.monaco-editor.vs .js-result-error {
+  color: #c4314b !important;
+}

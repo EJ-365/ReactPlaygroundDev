@@ -11,7 +11,8 @@ import { activityStore } from '../lib/activity'
 import { bookmarkStore } from '../lib/bookmarks'
 import { hunks } from '../lib/linediff'
 import { scmStore } from '../lib/scm'
-import { workspaceStore } from '../lib/workspace'
+import { WORKSPACES, workspaceStore } from '../lib/workspace'
+import { jsRunStore } from '../lib/jsRun'
 import { progressStore } from '../lib/progress'
 import { attachPowerMode } from '../lib/powerMode'
 import { attachSpellcheck } from '../lib/spellcheck'
@@ -419,8 +420,47 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
       })
       editor.addAction({ id: 'playground.bookmarkNext', label: 'Bookmarks: Jump to Next', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyL], run: () => jumpMark(1) })
       editor.addAction({ id: 'playground.bookmarkPrev', label: 'Bookmarks: Jump to Previous', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyJ], run: () => jumpMark(-1) })
+      const results = editor.createDecorationsCollection()
+      let resultFrame = 0
+      const showResults = () => {
+        resultFrame = 0
+        const model = editor.getModel()
+        const run = jsRunStore.get()
+        if (!model || WORKSPACES[workspaceStore.get()].kind !== 'node') return results.clear()
+        if (run.status === 'running' && !run.lines.length) return
+        const path = markPath()
+        const byLine = new Map<number, { text: string; count: number; error: boolean }>()
+        for (const line of run.lines) {
+          if (line.file !== path || !line.line) continue
+          const prev = byLine.get(line.line)
+          const text = line.text.replace(/\s+/g, ' ').trim()
+          byLine.set(line.line, { text: text.length > 90 ? `${text.slice(0, 89)}…` : text, count: (prev?.count ?? 0) + line.count, error: line.stream === 'err' })
+        }
+        const last = model.getLineCount()
+        results.set(
+          [...byLine].filter(([line]) => line <= last).map(([line, item]) => ({
+            range: new monaco.Range(line, model.getLineMaxColumn(line), line, model.getLineMaxColumn(line)),
+            options: {
+              showIfCollapsed: true,
+              after: {
+                content: `${item.error ? '\u2716 ' : '\u2192 '}${item.text || '(empty)'}${item.count > 1 ? `  \u00d7${item.count}` : ''}`,
+                inlineClassName: item.error ? 'js-result js-result-error' : 'js-result',
+                cursorStops: monaco.editor.InjectedTextCursorStops.None,
+              },
+            },
+          })),
+        )
+      }
+      const queueResults = () => {
+        if (!resultFrame) resultFrame = requestAnimationFrame(showResults)
+      }
+      const resultRun = jsRunStore.subscribe(queueResults)
+      const resultModel = editor.onDidChangeModel(queueResults)
       editor.onDidDispose(() => {
         markEdits.dispose()
+        resultRun()
+        resultModel.dispose()
+        cancelAnimationFrame(resultFrame)
         markModel.dispose()
         window.clearTimeout(dirtyTimer)
         dirtyEdits.dispose()

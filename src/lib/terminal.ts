@@ -624,7 +624,7 @@ async function runNpm(ctx: ShellContext, io: ShellIO, tool: string, args: string
   }
   if (command === 'install' || command === 'i' || command === 'add') {
     const kind = WORKSPACES[ctx.workspace].kind
-    if (kind === 'script' || kind === 'react') io.print('Nothing to install: packages you import (import confetti from "canvas-confetti") load automatically from esm.sh.', 'muted')
+    if (kind === 'script' || kind === 'react' || kind === 'node') io.print('Nothing to install: packages you import (import confetti from "canvas-confetti") load automatically from esm.sh.', 'muted')
     else if (kind === 'python') io.print('Nothing to install: Pyodide loads the standard library automatically; for PyPI packages add a script that calls micropip.install("pkg").', 'muted')
     else if (kind === 'web') io.print('Nothing to install: add a <script> or <link> from a CDN in index.html, or use import from "https://esm.sh/<package>" in a module script.', 'muted')
     else io.print(`Nothing to install: ${WORKSPACES[ctx.workspace].label} projects are plain source files — download them and use your toolchain's package manager locally.`, 'muted')

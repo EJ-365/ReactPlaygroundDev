@@ -27,6 +27,7 @@ import { ScmView, useChanges } from './ScmView'
 import { scmStore, type Change, type Commit } from '../lib/scm'
 import { progressStore } from '../lib/progress'
 import { historyStore, type Snapshot } from '../lib/history'
+import { JsOutput } from './JsOutput'
 import { PreviewPane } from './PreviewPane'
 import { SearchView } from './SearchView'
 import { Sidebar } from './Sidebar'
@@ -842,17 +843,25 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
               </div>
             )}
             <div data-tour="preview" className={`${showPreview ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col`}>
-              <PreviewPane
-                html={project.previewHtml}
-                device={project.device}
-                problems={project.problems}
-                iframeRef={project.iframeRef}
-                onDevice={project.setDevice}
-                onReload={project.run}
-                onReveal={project.revealProblem}
-                onClose={() => project.setPreviewOpen(false)}
-                onPopout={popout}
-              />
+              {WORKSPACES[project.workspace].kind === 'node' ? (
+                <JsOutput
+                  onRun={project.run}
+                  onReveal={(file, line) => project.revealProblem({ id: `js:${file}:${line}`, severity: 'info', message: '', file, line, column: 1, source: 'js' })}
+                  onClose={() => project.setPreviewOpen(false)}
+                />
+              ) : (
+                <PreviewPane
+                  html={project.previewHtml}
+                  device={project.device}
+                  problems={project.problems}
+                  iframeRef={project.iframeRef}
+                  onDevice={project.setDevice}
+                  onReload={project.run}
+                  onReveal={project.revealProblem}
+                  onClose={() => project.setPreviewOpen(false)}
+                  onPopout={popout}
+                />
+              )}
             </div>
           </div>
           {desktop && !fullPanel && (
