@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AlertTriangle, Bookmark, Bug, Info, ListTodo, Maximize2, Minimize2, Minus, PanelBottom, PanelRight, Plus, Square, Trash2, X } from 'lucide-react'
-import { WORKSPACES, workspaceStore } from '../lib/workspace'
+import { WORKSPACES } from '../lib/workspace'
+import { jsRunStore } from '../lib/jsRun'
+import { JsOutput } from './JsOutput'
 import { DEFAULT_SETTINGS, settingsStore } from '../lib/settings'
 import { bookmarkStore } from '../lib/bookmarks'
 import type { ConsoleEntry, ConsoleTab, PanelLayout, Problem, Ser } from '../types'
@@ -37,7 +39,9 @@ export function ConsolePanel(props: Props) {
   const terminal = useRef({ stop: () => {}, clear: () => {} })
   const output = useMemo(() => props.entries.filter((entry) => entry.source === 'page' || entry.source === 'build'), [props.entries])
   const debug = useMemo(() => props.entries.filter((entry) => entry.source === 'repl'), [props.entries])
-  const outputErrors = output.filter((entry) => entry.level === 'error').length
+  const jsMode = WORKSPACES[props.shell.workspace].kind === 'node'
+  const jsErrors = useSyncExternalStore(jsRunStore.subscribe, () => (jsMode ? jsRunStore.get().lines.filter((line) => line.stream === 'err').length : 0))
+  const outputErrors = jsMode ? jsErrors : output.filter((entry) => entry.level === 'error').length
   const filter = filters[props.tab] ?? ''
   const todos = useTodos(props.shell)
   const marks = useSyncExternalStore(bookmarkStore.subscribe, bookmarkStore.get)
@@ -66,7 +70,7 @@ export function ConsolePanel(props: Props) {
           </button>
         ))}
         <div className="ml-auto flex items-center gap-1.5">
-          {(props.tab === 'output' || props.tab === 'debug') && (
+          {((props.tab === 'output' && !jsMode) || props.tab === 'debug') && (
             <input
               value={filter}
               onChange={(event) => setFilters((current) => ({ ...current, [props.tab]: event.target.value }))}
@@ -75,7 +79,7 @@ export function ConsolePanel(props: Props) {
               className="hidden h-6 w-40 rounded border border-fg/10 bg-editor px-2 text-xs text-fg outline-none placeholder:text-muted/55 focus:border-accent sm:block"
             />
           )}
-          {props.tab === 'output' && (
+          {props.tab === 'output' && !jsMode && (
             <label className="hidden items-center gap-1.5 whitespace-nowrap text-[11px] text-muted md:flex" title="Keep output when the page reloads">
               <input type="checkbox" checked={props.preserve} onChange={(event) => props.onPreserve(event.target.checked)} className="accent-accent" />
               Preserve log
@@ -102,7 +106,7 @@ export function ConsolePanel(props: Props) {
               </IconButton>
             </span>
           )}
-          {props.tab !== 'problems' && (
+          {props.tab !== 'problems' && !(props.tab === 'output' && jsMode) && (
             <IconButton
               title={props.tab === 'terminal' ? 'Clear terminal (Ctrl+L)' : props.tab === 'debug' ? 'Clear debug console' : 'Clear output'}
               onClick={() => (props.tab === 'terminal' ? terminal.current.clear() : props.onClear(props.tab === 'debug' ? 'repl' : 'page'))}
@@ -130,7 +134,12 @@ export function ConsolePanel(props: Props) {
       </header>
       {props.tab === 'problems' && <ProblemsView problems={props.problems} onReveal={props.onReveal} />}
       {props.tab === 'todos' && <TodosView todos={todos} marks={marks} files={props.shell.files()} onReveal={props.onReveal} />}
-      {props.tab === 'output' && <OutputView entries={output} filter={filter} onReveal={props.onReveal} />}
+      {props.tab === 'output' &&
+        (jsMode ? (
+          <JsOutput onRun={props.shell.run} onReveal={(file, line) => props.onReveal({ id: `js:${file}:${line}`, severity: 'info', message: '', file, line, column: 1, source: 'js' })} />
+        ) : (
+          <OutputView entries={output} filter={filter} onReveal={props.onReveal} />
+        ))}
       {props.tab === 'debug' && <DebugView entries={debug} filter={filter} onEval={props.onEval} />}
       <TerminalView shell={props.shell} active={props.tab === 'terminal'} onRunning={setRunning} controls={terminal} />
     </section>
@@ -220,7 +229,7 @@ function OutputView({ entries, filter, onReveal }: { entries: ConsoleEntry[]; fi
   const { scroller, onScroll } = useStickyScroll(visible)
   return (
     <div ref={scroller} onScroll={onScroll} data-testid="output-view" className="min-h-0 flex-1 overflow-auto bg-editor px-3 py-1.5 font-mono leading-[1.6]">
-      {visible.length === 0 && <p className="py-6 text-center font-sans text-xs text-muted/75">{WORKSPACES[workspaceStore.get()].kind === 'node' ? <>JavaScript output shows in the output pane on the right, next to the line that printed it.</> : <>Nothing printed yet. <code>console.log</code> output from your page shows up here.</>}</p>}
+      {visible.length === 0 && <p className="py-6 text-center font-sans text-xs text-muted/75">Nothing printed yet. <code>console.log</code> output from your page shows up here.</p>}
       {visible.map((entry) =>
         entry.problems?.length ? (
           <BuildErrorCard key={entry.id} entry={entry} problems={entry.problems} onReveal={onReveal} />

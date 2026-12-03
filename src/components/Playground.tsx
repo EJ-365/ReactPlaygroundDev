@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ChevronsDown, Code, Eye, Minimize2, Terminal, Upload } from 'lucide-react'
+import { ChevronsDown, Code, Eye, Minimize2, Play, Terminal, Upload } from 'lucide-react'
+import { isJsFile } from '../lib/jsRun'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useProject } from '../hooks/useProject'
 import { canRename, isImageFile, isSvgFile, parentFolders, uniqueFolders } from '../lib/files'
@@ -27,7 +28,6 @@ import { ScmView, useChanges } from './ScmView'
 import { scmStore, type Change, type Commit } from '../lib/scm'
 import { progressStore } from '../lib/progress'
 import { historyStore, type Snapshot } from '../lib/history'
-import { JsOutput } from './JsOutput'
 import { PreviewPane } from './PreviewPane'
 import { SearchView } from './SearchView'
 import { Sidebar } from './Sidebar'
@@ -86,7 +86,8 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
       consolePane.current.style.width = ''
       return
     }
-    if (!project.previewOpen) editorPane.current.style.width = ''
+    const kind = WORKSPACES[project.workspace].kind
+    if (!project.previewOpen || (kind !== 'web' && kind !== 'react')) editorPane.current.style.width = ''
     else if (editorWidth.current) editorPane.current.style.width = `${editorWidth.current}px`
     if (project.panelLayout === 'right') {
       consolePane.current.style.height = ''
@@ -98,7 +99,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
       consolePane.current.style.width = ''
       consolePane.current.style.height = project.consoleOpen ? `${consoleHeight.current}px` : '0px'
     }
-  }, [desktop, project.consoleOpen, project.previewOpen, project.panelLayout])
+  }, [desktop, project.consoleOpen, project.previewOpen, project.panelLayout, project.workspace])
 
   useEffect(() => {
     syncExternalPreview(project.previewHtml)
@@ -413,9 +414,16 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
   const svgActive = isSvgFile(project.active)
   const mediaActive = imageActive || (svgActive && svgPreview)
   const showCode = desktop || project.mobilePane === 'code'
-  const showPreview = desktop ? project.previewOpen : project.mobilePane === 'preview'
+  const workspaceKind = WORKSPACES[project.workspace].kind
+  const hasPreview = workspaceKind === 'web' || workspaceKind === 'react'
+  const showPreview = hasPreview && (desktop ? project.previewOpen : project.mobilePane === 'preview')
   const showConsole = desktop ? (project.consoleOpen || fullPanel) && !zen : project.mobilePane === 'console'
   const sidebarOpen = project.sidebarOpen && !zen
+  const { mobilePane, setMobilePane } = project
+  useEffect(() => {
+    if (!hasPreview && mobilePane === 'preview') setMobilePane('code')
+  }, [hasPreview, mobilePane, setMobilePane])
+  const runnableFile = workspaceKind === 'node' && isJsFile(project.active)
 
   const saveNow = async () => {
     const formatted = settingsStore.get().formatOnSave
@@ -708,6 +716,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         onShare={() => void share()}
         onHide={toggleHeader}
         previewOpen={project.previewOpen}
+        hasPreview={hasPreview}
         consoleOpen={project.consoleOpen}
         compact={!desktop}
         workspace={project.workspace}
@@ -792,14 +801,26 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
         )}
         <div className={`flex min-w-0 flex-1 ${sidePanel ? 'flex-row' : 'flex-col'}`}>
           <div className={`${fullPanel ? 'hidden' : 'flex'} min-h-0 min-w-0 flex-1`}>
-            <div ref={editorPane} data-tour="editor" className={`${showCode ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col ${desktop && project.previewOpen ? 'w-[58%]' : 'w-full flex-1'}`}>
+            <div ref={editorPane} data-tour="editor" className={`${showCode ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col ${desktop && project.previewOpen && hasPreview ? 'w-[58%]' : 'w-full flex-1'}`}>
               <TabBar
                 tabs={project.openTabs}
                 active={project.active}
                 problems={problemFiles}
                 unsaved={project.unsaved}
                 extra={
-                  svgActive ? (
+                  runnableFile ? (
+                    <button
+                      type="button"
+                      data-testid="run-file"
+                      title={`Run ${project.active.split('/').pop()} (Ctrl+Enter)`}
+                      aria-label={`Run ${project.active}`}
+                      onClick={project.run}
+                      className="mr-1 flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/10"
+                    >
+                      <Play size={13} fill="currentColor" />
+                      <span className="hidden lg:inline">Run file</span>
+                    </button>
+                  ) : svgActive ? (
                     <button
                       type="button"
                       data-testid="svg-preview-toggle"
@@ -830,7 +851,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
                 {mediaActive && <ImageView path={project.active} content={project.getFiles()[project.active] ?? ''} />}
               </div>
             </div>
-            {desktop && (
+            {desktop && hasPreview && (
               <div
                 role="separator"
                 aria-orientation="vertical"
@@ -842,14 +863,12 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
                 <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-fg/10 group-hover:bg-accent" />
               </div>
             )}
-            <div data-tour="preview" className={`${showPreview ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col`}>
-              {WORKSPACES[project.workspace].kind === 'node' ? (
-                <JsOutput
-                  onRun={project.run}
-                  onReveal={(file, line) => project.revealProblem({ id: `js:${file}:${line}`, severity: 'info', message: '', file, line, column: 1, source: 'js' })}
-                  onClose={() => project.setPreviewOpen(false)}
-                />
-              ) : (
+            <div
+              data-tour="preview"
+              aria-hidden={!hasPreview || undefined}
+              className={hasPreview ? `${showPreview ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col` : 'pointer-events-none fixed -left-[10000px] top-0 flex h-48 w-64 flex-col opacity-0'}
+            >
+              {workspaceKind !== 'node' && (
                 <PreviewPane
                   html={project.previewHtml}
                   device={project.device}
@@ -943,16 +962,18 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
       {!desktop && (
         <nav className="flex h-12 shrink-0 border-t border-fg/10 bg-sidebar">
           <MobileButton pane="code" current={project.mobilePane} onSelect={project.setMobilePane} icon={<Code size={15} />} label="Code" />
-          <MobileButton
-            pane="preview"
-            current={project.mobilePane}
-            onSelect={(pane) => {
-              project.setSidebarOpen(false)
-              project.setMobilePane(pane)
-            }}
-            icon={<Eye size={15} />}
-            label="Preview"
-          />
+          {hasPreview && (
+            <MobileButton
+              pane="preview"
+              current={project.mobilePane}
+              onSelect={(pane) => {
+                project.setSidebarOpen(false)
+                project.setMobilePane(pane)
+              }}
+              icon={<Eye size={15} />}
+              label="Preview"
+            />
+          )}
           <MobileButton
             pane="console"
             current={project.mobilePane}
@@ -1085,7 +1106,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
           onRun={project.run}
           onReset={() => project.setDialog({ type: 'reset' })}
           onConsole={() => project.setConsoleOpen((open) => !open)}
-          onPreview={() => project.setPreviewOpen((open) => !open)}
+          onPreview={hasPreview ? () => project.setPreviewOpen((open) => !open) : undefined}
           onSidebar={() => project.setSidebarOpen((open) => !open)}
           onClear={project.clearConsole}
           onNew={() => project.setDialog({ type: 'new' })}
@@ -1101,7 +1122,7 @@ export function Playground({ suspended = false }: { suspended?: boolean }) {
           onZen={() => setZen((on) => !on)}
           onView={showView}
           onDownload={download}
-          onPopout={popout}
+          onPopout={hasPreview ? popout : undefined}
           onFormat={() => void project.format()}
           extra={paletteExtra}
         />

@@ -3,7 +3,7 @@ import { PRELUDE } from './nodeRunner'
 export type JsLine = { id: number; stream: 'out' | 'err' | 'info'; text: string; file?: string; line?: number; count: number }
 export type JsAsk = { kind: 'alert' | 'confirm' | 'prompt'; message: string; def: string }
 export type JsStatus = 'idle' | 'running' | 'asking' | 'done' | 'error' | 'stopped' | 'timeout'
-type State = { lines: JsLine[]; dropped: number; status: JsStatus; ms: number; startedAt: number; ask: JsAsk | null; auto: boolean; version: number }
+type State = { lines: JsLine[]; dropped: number; status: JsStatus; ms: number; startedAt: number; ask: JsAsk | null; auto: boolean; entry: string; version: number }
 
 const MAX_LINES = 5000
 export const AUTO_LIMIT_MS = 5000
@@ -20,18 +20,20 @@ const PRE = String.raw`(() => {
   const where = (stack) => blobs(stack).find((frame) => frame.url !== own) || null;
   let seq = 0;
   let buf = [];
-  let last = 0;
+  let windowStart = -1e9;
+  let sent = 0;
   let timer = 0;
   const flush = () => {
     if (timer) { clearT(timer); timer = 0; }
     if (buf.length) { realPost({ type: 'batch', items: buf }); buf = []; }
-    last = performance.now();
   };
   self.postMessage = (message) => {
     if (message && (message.type === 'out' || message.type === 'clear')) {
       const at = message.type === 'out' ? where(new Error().stack) : null;
       buf.push({ seq: seq++, clear: message.type === 'clear', stream: message.stream, text: message.text, url: at && at.url, line: at && at.line });
-      if (performance.now() - last > 30 || buf.length > 400) flush();
+      const now = performance.now();
+      if (now - windowStart > 30) { windowStart = now; sent = 0; }
+      if (sent < 100 || buf.length > 400) { sent += buf.length; flush(); }
       else if (!timer) timer = setT(flush, 30);
       return;
     }
@@ -117,7 +119,7 @@ function build(files: Record<string, string>, entry: string, cfg: { answers: unk
   return { entryUrl, paths, revoke: () => created.forEach((url) => URL.revokeObjectURL(url)) }
 }
 
-let state: State = { lines: [], dropped: 0, status: 'idle', ms: 0, startedAt: 0, ask: null, auto: false, version: 0 }
+let state: State = { lines: [], dropped: 0, status: 'idle', ms: 0, startedAt: 0, ask: null, auto: false, entry: '', version: 0 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch, version: state.version + 1 }
@@ -167,7 +169,7 @@ function start() {
   }
   const paths = built.paths
   let seen = 0
-  const current = new Worker(built.entryUrl, { type: 'module', name: 'main.js' })
+  const current = new Worker(built.entryUrl, { type: 'module', name: session.entry })
   worker = current
   session.segmentAt = performance.now()
   current.onmessage = (event: MessageEvent) => {
@@ -242,8 +244,11 @@ let autoRun = (() => {
   }
 })()
 
-export function pickJsEntry(files: Record<string, string>, preferred: string) {
-  if (files[preferred] != null) return preferred
+export const isJsFile = (path: string) => /\.m?js$/i.test(path)
+
+export function pickJsEntry(files: Record<string, string>, preferred: string[]) {
+  const hit = preferred.find((path) => path && isJsFile(path) && files[path] != null)
+  if (hit) return hit
   return Object.keys(files).find((path) => /\.(m?js)$/.test(path)) ?? null
 }
 
@@ -268,7 +273,7 @@ export const jsRunStore = {
   run(files: Record<string, string>, entry: string, auto = false) {
     session = { files, entry, answers: [], seed: (Math.random() * 2 ** 32) >>> 0, skip: 0, auto, activeMs: 0, segmentAt: performance.now() }
     lineId = 0
-    set({ lines: [], dropped: 0, status: 'running', ms: 0, startedAt: Date.now(), ask: null, auto })
+    set({ lines: [], dropped: 0, status: 'running', ms: 0, startedAt: Date.now(), ask: null, auto, entry })
     start()
   },
   answer(value: unknown) {

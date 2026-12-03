@@ -148,7 +148,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'typescript',
     name: 'TypeScript Playground',
-    description: 'A standalone main.ts with full type-checking. Runs in the preview and the Terminal — no page markup needed.',
+    description: 'A standalone main.ts with full type-checking. Runs on its own with output in the Output tab, or in the Terminal — no page markup needed.',
     stack: ['TypeScript', 'Console'],
     workspace: 'ts',
     project: () => ({

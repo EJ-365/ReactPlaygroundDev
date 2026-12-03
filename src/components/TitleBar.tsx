@@ -20,6 +20,7 @@ type Props = {
   onShare: () => void
   onHide: () => void
   previewOpen: boolean
+  hasPreview: boolean
   consoleOpen: boolean
   compact: boolean
   workspace: WorkspaceId
@@ -27,7 +28,7 @@ type Props = {
   onProblems?: () => void
 }
 
-export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePreview, onToggleConsole, onDownload, onSettings, onShortcuts, onThemes, onShare, onHide, previewOpen, consoleOpen, compact, workspace, onWorkspace, onProblems }: Props) {
+export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePreview, onToggleConsole, onDownload, onSettings, onShortcuts, onThemes, onShare, onHide, previewOpen, hasPreview, consoleOpen, compact, workspace, onWorkspace, onProblems }: Props) {
   const install = useSyncExternalStore(installStore.subscribe, installStore.get)
   const phase = useSyncExternalStore(statusStore.subscribe, () => statusStore.get().phase)
   const hadError = useRef(false)
@@ -101,7 +102,7 @@ export function TitleBar({ onRun, onFormat, onReset, onToggleSidebar, onTogglePr
             Install app
           </button>
         )}
-        <IconButton title="Toggle preview" label="Toggle preview" active={previewOpen} onClick={onTogglePreview} icon={<Eye size={15} />} />
+        {hasPreview && <IconButton title="Toggle preview (Ctrl+\)" label="Toggle preview" active={previewOpen} onClick={onTogglePreview} icon={<Eye size={15} />} />}
         <IconButton title="Toggle console (Ctrl+J)" label="Toggle console" active={consoleOpen} onClick={onToggleConsole} icon={<PanelBottom size={15} />} />
         <IconButton title="Copy share link" label="Copy share link" onClick={onShare} icon={<Share2 size={15} />} />
         <WhatsNew />

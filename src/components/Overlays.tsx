@@ -111,7 +111,7 @@ export function CommandPalette({ files, initialQuery, onZen, onView, onClose, on
   onRun: () => void
   onReset: () => void
   onConsole: () => void
-  onPreview: () => void
+  onPreview?: () => void
   onSidebar: () => void
   onClear: () => void
   onNew: () => void
@@ -123,7 +123,7 @@ export function CommandPalette({ files, initialQuery, onZen, onView, onClose, on
   onInstall: () => void
   onShare: () => void
   onDownload: () => void
-  onPopout: () => void
+  onPopout?: () => void
   onFormat: () => void
   extra?: PaletteCommand[]
 }) {
@@ -138,8 +138,8 @@ export function CommandPalette({ files, initialQuery, onZen, onView, onClose, on
       { id: 'rename', label: 'Rename file', hint: 'F2', run: onRename },
       { id: 'format', label: 'Format document (Prettier)', hint: 'Shift+Alt+F', run: onFormat },
       { id: 'console', label: 'View: Toggle Panel', hint: 'Ctrl+J', run: onConsole },
-      { id: 'preview', label: 'Toggle preview', hint: 'Ctrl+\\', run: onPreview },
-      { id: 'popout', label: 'Open preview in a new window', run: onPopout },
+      ...(onPreview ? [{ id: 'preview', label: 'Toggle preview', hint: 'Ctrl+\\', run: onPreview }] : []),
+      ...(onPopout ? [{ id: 'popout', label: 'Open preview in a new window', run: onPopout }] : []),
       { id: 'download', label: 'Download project as a Vite app (.zip)', hint: 'Ctrl+Alt+S', run: onDownload },
       { id: 'share', label: 'Copy share link', run: onShare },
       { id: 'settings', label: 'Open settings', hint: 'Ctrl+,', run: onSettings },

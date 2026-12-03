@@ -5,9 +5,22 @@ export type ChangeEntry = {
   items: string[]
 }
 
-export const APP_VERSION = '2.1.0'
+export const APP_VERSION = '2.2.0'
 
 export const CHANGELOG: ChangeEntry[] = [
+  {
+    version: '2.2.0',
+    date: '2026-12-03',
+    title: 'JavaScript: run any file, output in the Output tab',
+    items: [
+      'Run starts the file you have open, so you can create new .js files and run each one. Switching tabs re-runs the file you switch to when auto-run is on',
+      'A green Run file button in the tab bar, and the Output tab shows which file ran',
+      'JavaScript output now lives in the Output tab of the bottom panel, with Run/Stop, filter, copy, clear and auto-run',
+      'Inline results at the end of each line are now off by default: turn them on with the speech-bubble button in Output or Settings → Inline Results',
+      'Fixed: output printed right before an endless loop (or after answering prompt()) could go missing; it now always shows',
+      'No preview toggle in workspaces without a web page (JavaScript, TypeScript, Python, C++, Java, C#, Go, Rust): the editor uses the full width and Ctrl+J opens the panel',
+    ],
+  },
   {
     version: '2.1.0',
     date: '2026-12-02',

@@ -246,7 +246,7 @@ export const WEB_ACTIVE = 'index.html'
 const TS_MAIN = `type Note = { id: number; text: string }
 
 const notes: Note[] = [
-  { id: 1, text: 'Edit main.ts — the preview runs it and logs land in Output (Ctrl+J)' },
+  { id: 1, text: 'Edit main.ts — it re-runs as you type and logs land in Output (Ctrl+J)' },
   { id: 2, text: 'Press Ctrl+Enter to re-run, or node main.ts in the Terminal' },
 ]
 
@@ -267,8 +267,9 @@ export const TS_TABS = ['main.ts']
 
 export const TS_ACTIVE = 'main.ts'
 
-const JS_MAIN = `// JavaScript only: no HTML, no web page. Each result shows next to its line.
-// It runs when you stop typing; Ctrl+Enter runs it with no time limit.
+const JS_MAIN = `// JavaScript only: no HTML, no web page. What you print shows in the Output tab.
+// The open file runs when you stop typing; Ctrl+Enter runs it with no time limit.
+// Add more .js files in the Explorer and run whichever one is open.
 
 const languages = ['JavaScript', 'Python', 'Rust']
 console.log(languages.length)
@@ -295,7 +296,7 @@ const PY_MAIN = `def fib(n: int) -> int:
 for i in range(10):
     print(f"fib({i}) = {fib(i)}")
 
-print("Runs in the browser via Pyodide — edit main.py and the preview re-runs it")
+print("Runs in the browser via Pyodide — edit main.py and it re-runs when you pause")
 `
 
 const CPP_MAIN = `#include <iostream>

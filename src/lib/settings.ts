@@ -30,6 +30,7 @@ export type Settings = {
   reactSnippets: boolean
   inlayHints: boolean
   errorLens: boolean
+  inlineResults: boolean
   errorDelay: 400 | 900 | 1500
   powerMode: boolean
   spellCheck: boolean
@@ -79,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reactSnippets: true,
   inlayHints: true,
   errorLens: true,
+  inlineResults: false,
   powerMode: false,
   spellCheck: true,
   grammarCheck: true,
@@ -120,6 +122,7 @@ function clamp(settings: Partial<Settings> | null | undefined): Settings {
   next.reactSnippets = next.reactSnippets !== false
   next.inlayHints = next.inlayHints !== false
   next.errorLens = next.errorLens !== false
+  next.inlineResults = next.inlineResults === true
   next.powerMode = next.powerMode === true
   next.spellCheck = next.spellCheck !== false
   next.grammarCheck = next.grammarCheck !== false

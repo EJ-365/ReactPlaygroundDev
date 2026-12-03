@@ -426,7 +426,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         resultFrame = 0
         const model = editor.getModel()
         const run = jsRunStore.get()
-        if (!model || WORKSPACES[workspaceStore.get()].kind !== 'node') return results.clear()
+        if (!model || WORKSPACES[workspaceStore.get()].kind !== 'node' || !settingsStore.get().inlineResults) return results.clear()
         if (run.status === 'running' && !run.lines.length) return
         const path = markPath()
         const byLine = new Map<number, { text: string; count: number; error: boolean }>()
@@ -455,10 +455,12 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(
         if (!resultFrame) resultFrame = requestAnimationFrame(showResults)
       }
       const resultRun = jsRunStore.subscribe(queueResults)
+      const resultSettings = settingsStore.subscribe(queueResults)
       const resultModel = editor.onDidChangeModel(queueResults)
       editor.onDidDispose(() => {
         markEdits.dispose()
         resultRun()
+        resultSettings()
         resultModel.dispose()
         cancelAnimationFrame(resultFrame)
         markModel.dispose()

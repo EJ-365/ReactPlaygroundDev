@@ -8,7 +8,7 @@ import type { Incoming } from '../lib/upload'
 import { externalPreviewWindow } from '../lib/previewWindow'
 import { statusStore } from '../lib/statusStore'
 import { WORKSPACES, workspaceStore } from '../lib/workspace'
-import { jsRunStore, pickJsEntry } from '../lib/jsRun'
+import { isJsFile, jsRunStore, pickJsEntry } from '../lib/jsRun'
 import { formatSer } from '../components/ConsolePanel'
 import { subscribeTailwind, tailwindReady } from '../lib/tailwindService'
 import type { ConsoleEntry, ConsoleLevel, ConsoleTab, Device, EditorHandle, MobilePane, PanelLayout, Problem, Ser } from '../types'
@@ -121,6 +121,17 @@ export function useProject() {
   )
 
   useEffect(() => () => jsRunStore.stop(), [workspace])
+
+  useEffect(() => {
+    if (WORKSPACES[workspace].kind !== 'node' || !jsRunStore.autoRun() || !isJsFile(active)) return
+    const run = jsRunStore.get()
+    if (run.entry === active || (!run.auto && (run.status === 'running' || run.status === 'asking'))) return
+    const timer = window.setTimeout(() => {
+      const files = { ...filesRef.current }
+      if (files[active] != null) jsRunStore.run(files, active, true)
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [active, workspace])
 
   useEffect(() => {
     let auto = settingsStore.get().autoSave
@@ -305,7 +316,7 @@ export function useProject() {
         } else if (kind === 'lang' && shouldRun) runProgram(snapshot)
         else if (kind === 'node') {
           const runJs = (files: Record<string, string>) => {
-            const entry = pickJsEntry(files, WORKSPACES[workspace].entry)
+            const entry = pickJsEntry(files, [activeRef.current, jsRunStore.get().entry, WORKSPACES[workspace].entry])
             if (entry) jsRunStore.run(files, entry, true)
           }
           if (shouldRun) runJs(snapshot)
@@ -666,9 +677,11 @@ export function useProject() {
     if (kind === 'node') {
       window.clearTimeout(pythonTimer.current)
       const files = { ...filesRef.current }
-      const entry = pickJsEntry(files, WORKSPACES[workspace].entry)
+      const entry = pickJsEntry(files, [activeRef.current, jsRunStore.get().entry, WORKSPACES[workspace].entry])
       if (entry) jsRunStore.run(files, entry, false)
-      setPreviewOpen(true)
+      setConsoleOpen(true)
+      setConsoleTab('output')
+      setMobilePane('console')
       return
     }
     if (kind === 'script' || kind === 'python' || kind === 'lang') {

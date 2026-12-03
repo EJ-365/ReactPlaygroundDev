@@ -135,7 +135,7 @@ function Hero() {
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20 lg:pb-24">
         <div className="max-w-4xl">
           <p data-reveal className="inline-flex items-center gap-2 rounded-full border border-fg/10 bg-fg/[0.03] py-1 pl-1.5 pr-3 font-code text-[11px] text-muted">
-            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v2.1</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg">v2.2</span>
             open source · MIT · runs 100% in your browser
           </p>
           <h1 data-reveal style={delay(80)} className="mt-6 font-display text-[44px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[92px]">
@@ -578,7 +578,7 @@ function Workbench() {
           { icon: <Swords size={18} />, title: 'A challenge every day', body: 'A fresh small project idea daily, from a counter to Snake. +75 XP when you finish.' },
           { icon: <Headphones size={18} />, title: 'Focus sounds', body: 'Rain, brown or white noise while you focus. Works offline.' },
           { icon: <CalendarDays size={18} />, title: '12-week heatmap', body: 'See every day you coded at a glance, like on GitHub.' },
-          { icon: <Braces size={18} />, title: 'JavaScript only', body: 'Run plain JS with no page. Results show next to each line; prompt() and long loops just work.' },
+          { icon: <Braces size={18} />, title: 'JavaScript only', body: 'Run any .js file with no page. Output lands in the Output tab; prompt() and long loops just work.' },
           { icon: <GitBranch size={18} />, title: 'Source Control', body: 'Commit, diff and discard like Git, with change bars in the gutter and git commands in the Terminal.' },
           { icon: <History size={18} />, title: 'Timeline', body: 'Every file keeps its own history. Compare old versions and restore them, even deleted files.' },
           { icon: <Crosshair size={18} />, title: 'Focus tasks', body: 'Name one task before a session, check it off when the timer rings.' },
